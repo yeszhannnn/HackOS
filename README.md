@@ -53,7 +53,7 @@ cd backend && .venv/bin/python -m app.etl.run_all
 cd backend && .venv/bin/python -m app.insights.build
 ```
 
-**Работа без интернета.** База собирается из снимка. Для 8 демо-вопросов ИИ-агента записаны ответы (`backend/data/snapshot/agent_cache/`), они проигрываются при `OFFLINE=true` или если LLM недоступна. Без токена Cesium карта переключается на спутник ESRI и рельеф AWS Terrarium.
+**Работа без интернета.** База собирается из снимка. Для 8 демо-вопросов ИИ-агента записаны ответы (`backend/data/snapshot/agent_cache/`), они проигрываются при `OFFLINE=true` или если LLM недоступна. Карта Оскемена включает локальную подложку, рельеф и контуры зданий. После обновления исходной геометрии или DEM пересоберите эти файлы командой `python scripts/build_city_assets.py`.
 
 Тесты:
 ```bash
@@ -125,7 +125,7 @@ frontend (React 19 + TS + Vite)            backend (FastAPI, Python 3.13)       
 ---
 
 ## Библиотеки
-- **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS v4, CesiumJS 1.147 + resium, ECharts 6, motion (Framer Motion), zustand, lucide-react, use-stick-to-bottom (автопрокрутка чата из [prompt-kit](https://www.prompt-kit.com), MIT). Шрифт: Golos Text. Дизайн-система и её правила: [`design/DESIGN_SYSTEM.md`](design/DESIGN_SYSTEM.md), скриншоты экранов: [`design/screens/`](design/screens/).
+- **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS v4, CesiumJS 1.147, ECharts 6, motion (Framer Motion), zustand, lucide-react, use-stick-to-bottom (автопрокрутка чата из [prompt-kit](https://www.prompt-kit.com), MIT). Шрифт: Golos Text. Дизайн-система и её правила: [`design/DESIGN_SYSTEM.md`](design/DESIGN_SYSTEM.md), скриншоты экранов: [`design/screens/`](design/screens/).
 - **Backend:** FastAPI, psycopg 3, pandas, NumPy, SciPy, statsmodels, shapely, pdfplumber, BeautifulSoup, OpenAI Python SDK, s3fs/omfiles, pytest.
 - **БД:** PostgreSQL 16, PostGIS 3.4.
 

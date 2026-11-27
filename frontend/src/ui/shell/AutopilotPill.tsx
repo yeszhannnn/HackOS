@@ -32,10 +32,10 @@ export default function AutopilotPill() {
               <div className="truncate text-label text-ink">{ap.label}</div>
               <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-line">
                 <motion.div
-                  key={ap.step}
+                  key={`${ap.step}-${ap.ms}`}
                   className="h-full rounded-full bg-green"
                   initial={{ width: '0%' }}
-                  animate={{ width: '100%' }}
+                  animate={{ width: ap.ms ? '100%' : '0%' }}
                   transition={{ duration: ap.ms / 1000, ease: 'linear' }}
                 />
               </div>

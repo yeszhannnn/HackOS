@@ -17,6 +17,7 @@ import Decisions from '@/ui/decisions/Decisions'
 import ReportView from '@/ui/report/ReportView'
 import { useProblems, isMock } from '@/ui/data'
 import { useUI } from '@/ui/uiStore'
+import { CITY_MAP_IMAGE, loadCityPreview } from '@/map/cityAssets'
 
 const loadCityMap = () => import('@/map/CityMap')
 type CityMapComponent = Awaited<ReturnType<typeof loadCityMap>>['default']
@@ -29,21 +30,23 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
 export default function App() {
   const screen = useApp((s) => s.screen)
   const mapOpened = useApp((s) => s.mapOpened)
+  const citySceneStatus = useApp((s) => s.citySceneStatus)
   const selected = useApp((s) => s.selectedProblem)
   const chatOpen = useApp((s) => s.chatOpen)
   const smeta = useUI((s) => s.smetaOpen)
   const touring = useUI((s) => s.autopilot.running)
   const lang = useApp((s) => s.lang)
   const problems = useProblems()
-  const [CityMap, setCityMap] = useState<CityMapComponent | null>()
+  const [CityMap, setCityMap] = useState<CityMapComponent>()
 
   useEffect(() => {
     let active = true
     // Prepare the component after the intro paints, or immediately if the city was opened.
     const timer = window.setTimeout(() => {
+      void loadCityPreview().catch(() => {})
       void loadCityMap().then(
         ({ default: Map }) => { if (active) setCityMap(() => Map) },
-        () => { if (active && mapOpened) setCityMap(null) },
+        () => { if (active && mapOpened) useApp.getState().setCitySceneStatus('failed') },
       )
     }, mapOpened ? 0 : 650)
     return () => {
@@ -96,12 +99,15 @@ export default function App() {
         {/* Keep the viewer and its tile cache after the first city visit. */}
         <div className="absolute inset-0" aria-hidden={!onCity}>
           {mapOpened && CityMap && <CityMap />}
-          {onCity && CityMap === undefined && (
-            <div className="absolute inset-0 grid place-items-center text-body text-ink-70" role="status">
-              {lang === 'kk' ? 'Карта жүктелуде…' : 'Загружаем карту…'}
-            </div>
+          {onCity && citySceneStatus !== 'ready' && (
+            <img
+              src={CITY_MAP_IMAGE}
+              alt=""
+              fetchPriority="high"
+              className="absolute inset-0 h-full w-full object-cover"
+            />
           )}
-          {onCity && CityMap === null && (
+          {onCity && citySceneStatus === 'failed' && (
             <div className="absolute inset-0 grid place-items-center text-body text-ink-70" role="alert">
               <button className="pressable rounded-md border border-line bg-card px-4 py-3" onClick={() => window.location.reload()}>
                 {lang === 'kk' ? 'Карта жүктелмеді. Бетті жаңарту' : 'Карта не загрузилась. Обновить страницу'}

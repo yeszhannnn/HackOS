@@ -1,11 +1,11 @@
 /** Owner: 3D/VFX. Shared runtime: the viewer handle, a frame ticker and the animated-material clock. */
-import { Cartesian3, Ellipsoid, type Material, type Viewer } from 'cesium'
+import { Cartesian3, Ellipsoid, type Material, type CesiumWidget } from 'cesium'
 import { OSKEMEN } from './geo'
 
 export type Ticker = (dt: number, t: number) => boolean | void
 
 class Core {
-  viewer!: Viewer
+  viewer!: CesiumWidget
   /** seconds since start (monotonic, independent of the Cesium clock) */
   t = 0
   private last = performance.now()
@@ -23,7 +23,7 @@ class Core {
     return !!this.viewer && !this.viewer.isDestroyed()
   }
 
-  attach(viewer: Viewer) {
+  attach(viewer: CesiumWidget) {
     this.viewer = viewer
     this.last = performance.now()
     viewer.scene.preUpdate.addEventListener(this.onPre)

@@ -11,22 +11,25 @@ import {
   GeographicTilingScheme,
   PerInstanceColorAppearance,
   Primitive,
+  Rectangle,
   ImageryLayer,
   Ion,
   JulianDate,
   PostProcessStage,
+  SingleTileImageryProvider,
   UrlTemplateImageryProvider,
   createGooglePhotorealistic3DTileset,
   createOsmBuildingsAsync,
   createWorldTerrainAsync,
   type TerrainProvider,
-  type Viewer,
+  type CesiumWidget,
 } from 'cesium'
 import { core } from './core'
 import { terrariumTerrain } from './terrarium'
 import { sampleGround } from './ground'
 import { OSKEMEN } from './geo'
 import { SCENE } from '@/ui/tokens'
+import { CITY_BBOX, CITY_MAP_HEIGHT, CITY_MAP_IMAGE, CITY_MAP_WIDTH } from './cityAssets'
 
 const ION_TOKEN = import.meta.env.VITE_CESIUM_ION_TOKEN as string | undefined
 const GOOGLE_KEY = import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined
@@ -47,6 +50,16 @@ export function previewImagery() {
     tilingScheme: new GeographicTilingScheme(),
     maximumLevel: 2,
     credit: new Credit('Natural Earth II'),
+  }))
+}
+
+export function cityImagery() {
+  return new ImageryLayer(new SingleTileImageryProvider({
+    url: CITY_MAP_IMAGE,
+    rectangle: Rectangle.fromDegrees(...CITY_BBOX),
+    tileWidth: CITY_MAP_WIDTH,
+    tileHeight: CITY_MAP_HEIGHT,
+    credit: 'Mapzen / AWS Terrain Tiles, Microsoft Global ML Building Footprints (ODbL)',
   }))
 }
 
@@ -115,7 +128,7 @@ void main() {
 
 export let atmosStage: PostProcessStage
 
-export function configureViewer(viewer: Viewer) {
+export function configureViewer(viewer: CesiumWidget) {
   const scene = viewer.scene
   // a calm light stage: the Earth floats on the page colour, no stars, no sun disc, no moon
   scene.backgroundColor = Color.fromCssColorString(SCENE.space)
@@ -146,7 +159,7 @@ export function configureViewer(viewer: Viewer) {
   g.atmosphereBrightnessShift = SKY.ground
   g.atmosphereSaturationShift = -0.3
   g.depthTestAgainstTerrain = true
-  g.maximumScreenSpaceError = 2
+  g.maximumScreenSpaceError = 4
   g.tileCacheSize = 400
   g.preloadSiblings = false
   g.showWaterEffect = false
@@ -182,11 +195,11 @@ export function configureViewer(viewer: Viewer) {
   viewer.clock.multiplier = 1
 
   // credits: keep, but small (styles in map.css)
-  viewer.cesiumWidget.creditContainer.classList.add('qala-credits')
+  viewer.creditContainer.classList.add('qala-credits')
 }
 
 /** Render the ellipsoid first, then upgrade it as terrain becomes available. */
-export async function loadTerrain(viewer: Viewer): Promise<void> {
+export async function loadTerrain(viewer: CesiumWidget): Promise<void> {
   let terrain: TerrainProvider | undefined
   if (ION_TOKEN) {
     try {
@@ -207,13 +220,13 @@ export async function loadTerrain(viewer: Viewer): Promise<void> {
   if (!terrain) addPoleCaps(viewer)
 }
 
-let photorealViewer: Viewer | undefined
+let photorealViewer: CesiumWidget | undefined
 let photorealRequested = false
 let photorealReady = false
 let photorealWanted = false
 
 /** Keep the satellite globe visible until Google has a tile to render. */
-export function setPhotorealMode(viewer: Viewer, wanted: boolean) {
+export function setPhotorealMode(viewer: CesiumWidget, wanted: boolean) {
   if (photorealViewer !== viewer) {
     photorealViewer = viewer
     photorealRequested = false
@@ -228,7 +241,7 @@ export function setPhotorealMode(viewer: Viewer, wanted: boolean) {
   photorealRequested = true
   if (ION_TOKEN) Ion.defaultAccessToken = ION_TOKEN
 
-  void createGooglePhotorealistic3DTileset({ key: GOOGLE_KEY || undefined }, { maximumScreenSpaceError: 24 })
+  void createGooglePhotorealistic3DTileset({ key: GOOGLE_KEY || undefined }, { maximumScreenSpaceError: 48 })
     .then((tileset) => {
       if (viewer.isDestroyed() || photorealViewer !== viewer) {
         tileset.destroy()
@@ -255,7 +268,7 @@ export function setPhotorealMode(viewer: Viewer, wanted: boolean) {
  * The key-less Terrarium terrain is Web-Mercator, so the globe has no tiles beyond ±85.05° —
  * a hole that showed the page through it ("white oval" at the North Pole). Close it with quiet ice caps.
  */
-function addPoleCaps(viewer: Viewer) {
+function addPoleCaps(viewer: CesiumWidget) {
   const r = 562000 // pole → 85.05° ≈ 551 km, plus a small overlap
   const cap = (lat: number, h: number, hex: string) =>
     new GeometryInstance({
@@ -271,7 +284,7 @@ function addPoleCaps(viewer: Viewer) {
   )
 }
 
-export async function addOsmBuildings(viewer: Viewer) {
+export async function addOsmBuildings(viewer: CesiumWidget) {
   if (!ION_TOKEN) return null
   try {
     const t = await createOsmBuildingsAsync()

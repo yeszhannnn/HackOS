@@ -1,7 +1,7 @@
 /** Owner: UI. Scripted ~60 s guided tour, driven only by the store + scene bus. */
 import { useApp } from '@/store/app'
 import { getProblem, getProblems } from './data'
-import { buildSolution, goScreen, openCity, openProblem } from './flow'
+import { buildSolution, goScreen, openProblem } from './flow'
 import { useUI } from './uiStore'
 
 let run = 0
@@ -31,11 +31,14 @@ export async function startAutopilot() {
 
   const steps: Step[] = [
     {
-      label: 'Летим в Оскемен',
-      ms: 6500,
-      do: () => {
-        if (useApp.getState().screen === 'intro') openCity(true)
-        else goScreen('city')
+      label: 'Оскемен на карте',
+      ms: 4500,
+      do: async () => {
+        goScreen('city')
+        const deadline = performance.now() + 25000
+        while (useApp.getState().citySceneStatus === 'loading' && performance.now() < deadline) {
+          await sleep(100, id)
+        }
       },
     },
     {
@@ -82,8 +85,11 @@ export async function startAutopilot() {
   try {
     for (let i = 0; i < steps.length; i++) {
       if (id !== run) return
-      useUI.getState().setAutopilot({ step: i, label: steps[i].label, ms: steps[i].ms })
+      const openingMap = i === 0 && useApp.getState().citySceneStatus === 'loading'
+      useUI.getState().setAutopilot({ step: i, label: steps[i].label, ms: openingMap ? 0 : steps[i].ms })
       await steps[i].do()
+      if (id !== run) return
+      if (openingMap) useUI.getState().setAutopilot({ ms: steps[i].ms })
       await sleep(steps[i].ms, id)
     }
   } catch {

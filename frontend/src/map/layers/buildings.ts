@@ -14,16 +14,14 @@ import {
   ShadowMode,
   ShowGeometryInstanceAttribute,
   VertexFormat,
-  type Viewer,
+  type CesiumWidget,
 } from 'cesium'
 import { SCENE } from '@/ui/tokens'
+import type { Footprint } from '../cityAssets'
 import { core } from '../core'
 import { OSKEMEN, type Shot } from '../geo'
 import { groundHeight } from '../ground'
 import type { LonLat } from '@/types/contracts'
-
-const URL = '/data/oskemen_buildings.geojson'
-const MAX_BUILDINGS = 40000
 
 export interface BuildingRec {
   id: number
@@ -140,28 +138,9 @@ function palette(h: number, area: number, seed: number) {
   return new Color(pick.red + j, pick.green + j, pick.blue + j, 1)
 }
 
-async function fetchGeojson(): Promise<GeoJSON.FeatureCollection | null> {
-  try {
-    const r = await fetch(URL)
-    if (!r.ok) return null
-    const txt = await r.text()
-    if (!txt.trimStart().startsWith('{')) return null
-    return JSON.parse(txt)
-  } catch {
-    return null
-  }
-}
+let layer: { viewer: CesiumWidget; appearance: Appearance } | undefined
 
-/** Fetch footprints while terrain loads, then submit geometry in batches. */
-export async function loadBuildings(viewer: Viewer, terrain: Promise<void>) {
-  const [fc] = await Promise.all([fetchGeojson(), terrain])
-  if (!fc || viewer.isDestroyed()) return
-  const feats = fc.features
-    .filter((f) => f.geometry && (f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon'))
-    .map((f) => ({ f, area: Number(f.properties?.area_m2 ?? 0) }))
-    .sort((a, b) => b.area - a.area)
-    .slice(0, MAX_BUILDINGS)
-
+function createAppearance(viewer: CesiumWidget) {
   const material = new Material({
     fabric: {
       type: 'QalaBuildings',
@@ -176,6 +155,8 @@ export async function loadBuildings(viewer: Viewer, terrain: Promise<void>) {
   state.prims = []
   state.recs = []
   state.loaded = false
+  state.hidden.clear()
+  state.tinted.clear()
 
   // Keep relative-to-eye uniforms current without requesting extra frames.
   const centerWC = Cartesian3.fromDegrees(OSKEMEN.lon, OSKEMEN.lat, 0)
@@ -183,7 +164,7 @@ export async function loadBuildings(viewer: Viewer, terrain: Promise<void>) {
     Cartesian3.subtract(centerWC, viewer.scene.camera.positionWC, material.uniforms.centerRTE)
   })
 
-  const appearance = new Appearance({
+  return new Appearance({
     material,
     vertexShaderSource: vs(uni),
     fragmentShaderSource: fs(uni),
@@ -191,8 +172,14 @@ export async function loadBuildings(viewer: Viewer, terrain: Promise<void>) {
     closed: true,
     renderState: (Appearance as unknown as { getDefaultRenderState(t: boolean, c: boolean, r?: unknown): unknown }).getDefaultRenderState(false, true),
   })
+}
 
-  const BATCH = 4000
+/** Append the first city blocks and then the remaining footprints to the same layer. */
+export async function loadBuildings(viewer: CesiumWidget, footprints: Footprint[], preview = false) {
+  if (viewer.isDestroyed()) return
+  if (layer?.viewer !== viewer) layer = { viewer, appearance: createAppearance(viewer) }
+  const { appearance } = layer
+  const batchSize = preview ? 550 : 4000
   const recs = state.recs
   let instances: GeometryInstance[] = []
   const flush = () => {
@@ -200,7 +187,7 @@ export async function loadBuildings(viewer: Viewer, terrain: Promise<void>) {
     const prim = new Primitive({
       geometryInstances: instances,
       appearance,
-      asynchronous: true,
+      asynchronous: !preview,
       releaseGeometryInstances: true,
       compressVertices: true,
       allowPicking: false,
@@ -213,27 +200,22 @@ export async function loadBuildings(viewer: Viewer, terrain: Promise<void>) {
     core.request()
   }
   let sliceStart = performance.now()
-  for (let i = 0; i < feats.length; i++) {
+  for (let i = 0; i < footprints.length; i++) {
     if (i % 256 === 0 && performance.now() - sliceStart >= 6) {
       await core.wait(0)
       if (viewer.isDestroyed()) return
       sliceStart = performance.now()
     }
-    const { f, area } = feats[i]
-    const g = f.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon
-    const rings = g.type === 'Polygon' ? g.coordinates[0] : g.coordinates[0][0]
-    if (!rings || rings.length < 4) continue
+    const { id, area, height: h, coordinates } = footprints[i]
     let cx = 0
     let cy = 0
-    for (const p of rings) {
-      cx += p[0]
-      cy += p[1]
+    for (let j = 0; j < coordinates.length; j += 2) {
+      cx += coordinates[j]
+      cy += coordinates[j + 1]
     }
-    cx /= rings.length
-    cy /= rings.length
-    const h = Math.max(3, Number(f.properties?.h ?? f.properties?.height ?? 9))
+    cx /= coordinates.length / 2
+    cy /= coordinates.length / 2
     const base = groundHeight(cx, cy) - 4
-    const id = Number(f.properties?.id ?? i)
     const color = palette(h, area, id)
     const rec: BuildingRec = { id: recs.length, c: [cx, cy], base, h, color, chunk: state.prims.length }
     recs.push(rec)
@@ -242,7 +224,7 @@ export async function loadBuildings(viewer: Viewer, terrain: Promise<void>) {
         new GeometryInstance({
           id: rec.id,
           geometry: new PolygonGeometry({
-            polygonHierarchy: new PolygonHierarchy(Cartesian3.fromDegreesArray(rings.slice(0, -1).flat() as number[])),
+            polygonHierarchy: new PolygonHierarchy(Cartesian3.fromDegreesArray(coordinates)),
             height: base,
             extrudedHeight: base + 4 + h,
             vertexFormat: VertexFormat.POSITION_AND_NORMAL,
@@ -261,7 +243,7 @@ export async function loadBuildings(viewer: Viewer, terrain: Promise<void>) {
     } catch {
       recs.pop()
     }
-    if (instances.length >= (state.prims.length ? BATCH : 1000)) flush()
+    if (instances.length >= batchSize) flush()
   }
   flush()
   state.loaded = true

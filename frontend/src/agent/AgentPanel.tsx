@@ -15,8 +15,8 @@ import AssistantMessage from './AssistantMessage'
 import { useAgentChat } from './useAgentChat'
 
 const COPY = {
-  ru: { role: 'аналитик города', online: 'на связи', busy: 'думает…', offline: 'нет связи, примеры работают офлайн', reset: 'Новый разговор', note: 'Числа только из данных и моделей Qala AI' },
-  kk: { role: 'қала талдаушысы', online: 'байланыста', busy: 'ойлануда…', offline: 'байланыс жоқ, мысалдар офлайн жұмыс істейді', reset: 'Жаңа әңгіме', note: 'Сандар тек Qala AI деректері мен модельдерінен' },
+  ru: { role: 'аналитик города', busy: 'думает…', offline: 'нет связи, примеры работают офлайн', reset: 'Новый разговор', note: 'Числа только из данных и моделей Qala AI' },
+  kk: { role: 'қала талдаушысы', busy: 'ойлануда…', offline: 'байланыс жоқ, мысалдар офлайн жұмыс істейді', reset: 'Жаңа әңгіме', note: 'Сандар тек Qala AI деректері мен модельдерінен' },
 }
 
 /** The Qala AI mark: a plain green circle with a white Q. No orb, no gradient. */
@@ -49,6 +49,7 @@ export default function AgentPanel() {
   const { messages, busy, online, send, stop, retry, reset } = useAgentChat()
   const lang = useApp((s) => s.lang)
   const c = COPY[lang] ?? COPY.ru
+  const status = busy ? c.busy : online === false ? c.offline : null
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-card text-ink">
@@ -58,9 +59,9 @@ export default function AgentPanel() {
         <div className="min-w-0 flex-1">
           <div className="text-h2 leading-tight text-ink">Qala AI</div>
           <div className="flex items-center gap-1.5 text-caption text-ink-45">
-            <span className={cn('size-1.5 shrink-0 rounded-full', online === false ? 'bg-ink-45' : 'bg-green', busy && 'animate-skeleton')} />
+            {status && <span className={cn('size-1.5 shrink-0 rounded-full', online === false ? 'bg-ink-45' : 'bg-green', busy && 'animate-skeleton')} />}
             <span className="truncate">
-              {c.role} · {busy ? c.busy : online === false ? c.offline : c.online}
+              {c.role}{status ? ` · ${status}` : ''}
             </span>
           </div>
         </div>

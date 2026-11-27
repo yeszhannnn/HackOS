@@ -8,10 +8,13 @@ import type { ProblemCard, SceneAction } from '@/types/contracts'
  */
 export type Screen = 'intro' | 'city' | 'datalab' | 'decisions'
 export type CameraStage = 'globe' | 'kazakhstan' | 'city'
+type CitySceneStatus = 'loading' | 'ready' | 'failed'
 
 interface AppState {
   screen: Screen
   mapOpened: boolean
+  citySceneStatus: CitySceneStatus
+  setCitySceneStatus: (status: CitySceneStatus) => void
   setScreen: (s: Screen) => void
 
   cameraStage: CameraStage
@@ -45,6 +48,8 @@ let seq = 0
 export const useApp = create<AppState>((set) => ({
   screen: 'intro',
   mapOpened: false,
+  citySceneStatus: 'loading',
+  setCitySceneStatus: (citySceneStatus) => set({ citySceneStatus }),
   setScreen: (screen) => set((s) => ({ screen, mapOpened: s.mapOpened || screen === 'city' })),
 
   cameraStage: 'globe',
