@@ -1,15 +1,14 @@
 /** Owner: UI. DECISIONS — all problems with recommended solutions, total CAPEX, Pareto, lenses, timeline, report. */
 import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'motion/react'
-import { FileDown, Hammer, Landmark, Sparkles } from 'lucide-react'
-import Counter from '@/components/reactbits/Counter'
-import { MagicCard } from '@/components/magicui/magic-card'
+import { Check, FileDown, Map as MapIcon } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import type { ChartSpec, ProblemDetail, SolutionCard, SolutionDetail } from '@/types/contracts'
 import Chart from '../charts/Chart'
 import { getProblem, getSolution, useProblems } from '../data'
-import { Btn, EmptyState, SectionLabel, Skeleton } from '../primitives'
-import { fmtKzt, fmtNum, kztParts } from '../format'
-import { DOMAIN, TONE, alpha, severityTone } from '../tokens'
+import { Btn, EmptyState, Skeleton, fadeUp } from '../primitives'
+import { fmtKzt, fmtNum, kztParts, plural } from '../format'
+import { DOMAIN, STROKE } from '../tokens'
 import { buildSolution, openProblem } from '../flow'
 import { useUI } from '../uiStore'
 import { LENS_LABELS } from '../problem/SolutionCards'
@@ -86,78 +85,115 @@ export default function Decisions() {
     }
   }, [rows])
 
+  const recCount = rows?.filter((r) => r.rec).length ?? 0
+  const acceptedCount = rows?.filter((r) => r.p.solutions.some((x) => accepted[x.id])).length ?? 0
+  const budget = (rows ?? [])
+    .filter((r) => r.rec)
+    .map((r) => ({ slug: r.p.slug, title: r.p.title, v: r.rec!.capex_kzt }))
+    .sort((a, b) => b.v - a.v)
+  const maxBudget = budget[0]?.v || 1
+
   return (
     <motion.section
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: { duration: 0.35 } }}
-      className="pointer-events-auto absolute inset-0 z-20 overflow-hidden bg-ink-950"
+      exit={{ opacity: 0, transition: { duration: 0.18 } }}
+      transition={{ duration: 0.18 }}
+      className="pointer-events-auto absolute inset-0 z-20 bg-paper"
       aria-label="Решения"
     >
-      <div aria-hidden className="qala-aurora absolute inset-0 opacity-80" />
-      <div className="scroll-soft absolute inset-0 overflow-y-auto" data-lenis-prevent>
-        <div className="mx-auto flex max-w-[1240px] flex-col gap-6 px-8 pb-16 pt-[112px]">
-          <div className="flex items-end justify-between gap-6">
-            <div>
-              <div className="text-[13px] font-semibold uppercase tracking-[0.16em] text-mint-400">Решения для города</div>
-              <h1 className="mt-1.5 font-display text-[34px] font-semibold leading-tight tracking-tight text-ink-50">Что сделать, сколько стоит и что изменится</h1>
+      <div className="scroll-thin absolute inset-0 overflow-y-auto">
+        <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-8 pb-20 pt-[112px]">
+          <motion.header variants={fadeUp} initial="hidden" animate="show" className="flex items-end justify-between gap-6">
+            <div className="flex flex-col gap-2">
+              <h1 className="text-h1 text-ink">Решения для города</h1>
+              <p className="text-body text-ink-70">Что сделать, сколько это стоит и что изменится для жителей.</p>
             </div>
-            <Btn variant="primary" icon={FileDown} magnetic onClick={() => useUI.getState().setReportOpen(true)} disabled={!rows?.length}>
+            <Btn variant="primary" icon={FileDown} onClick={() => useUI.getState().setReportOpen(true)} disabled={!rows?.length}>
               Отчёт для акимата
             </Btn>
-          </div>
+          </motion.header>
 
-          {problems.error && <EmptyState title="Данные о проблемах пока недоступны" hint="Как только сервер ответит, здесь появится сводка решений." onRetry={problems.reload} />}
-          {failed && <EmptyState title="Подробности по решениям пока недоступны" />}
+          {problems.error && (
+            <div className="card">
+              <EmptyState title="Данные о проблемах пока недоступны" hint="Как только сервер ответит, здесь появится сводка решений." onRetry={problems.reload} />
+            </div>
+          )}
+          {failed && (
+            <div className="card">
+              <EmptyState title="Подробности по решениям пока недоступны" />
+            </div>
+          )}
           {!rows && !problems.error && (
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-3 gap-6">
               {[0, 1, 2, 3, 4, 5].map((i) => (
-                <Skeleton key={i} className="h-48 !rounded-[26px]" />
+                <Skeleton key={i} className="h-56 rounded-lg" />
               ))}
             </div>
           )}
 
           {rows && rows.length > 0 && (
             <>
-              {/* bento: total + pareto */}
-              <div className="grid grid-cols-3 gap-4">
-                <Tile className="flex flex-col justify-between">
-                  <div>
-                    <SectionLabel tone="money">
-                      <Landmark className="size-4" /> Общий бюджет рекомендуемых решений
-                    </SectionLabel>
+              {/* budget + price/benefit */}
+              <div className="grid grid-cols-3 gap-6">
+                <section className="card flex flex-col gap-5 p-6" aria-label="Бюджет">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-label text-ink-70">Бюджет рекомендуемых решений</span>
                     <div className="flex items-baseline gap-2">
-                      <Counter value={k.value} decimals={k.decimals} locale="ru-RU" fontSize={58} fontWeight={600} textColor="#f5c451" className="leading-none [text-shadow:0_0_36px_rgba(245,196,81,.45)]" />
-                      <span className="text-[22px] font-medium text-gold-400">{k.unit}</span>
+                      <span className="tabular text-display text-ink">{nfmt(k.value, k.decimals)}</span>
+                      <span className="text-h2 text-ink-70">{k.unit}</span>
                     </div>
                   </div>
-                  <div className="mt-6 grid grid-cols-2 gap-3 text-[15px]">
-                    <div className="rounded-[16px] bg-white/[0.04] p-3">
-                      <div className="font-display text-[26px] font-semibold text-coral-400">{rows.length}</div>
-                      <div className="text-ink-300">проблем</div>
-                    </div>
-                    <div className="rounded-[16px] bg-white/[0.04] p-3">
-                      <div className="font-display text-[26px] font-semibold text-mint-400">{Object.keys(accepted).length}</div>
-                      <div className="text-ink-300">решений принято</div>
-                    </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { v: rows.length, l: plural(rows.length, 'проблема', 'проблемы', 'проблем') },
+                      { v: recCount, l: plural(recCount, 'решение', 'решения', 'решений') },
+                      { v: acceptedCount, l: 'принято', green: true },
+                    ].map((x) => (
+                      <div key={x.l} className="well flex flex-col gap-0.5 px-3 py-2.5">
+                        <span className={cn('tabular text-h1', x.green && x.v > 0 ? 'text-green' : 'text-ink')}>{x.v}</span>
+                        <span className="text-caption text-ink-70">{x.l}</span>
+                      </div>
+                    ))}
                   </div>
-                </Tile>
-                <Tile className="col-span-2">{pareto && <Chart spec={pareto} height={260} />}</Tile>
+                  <div className="flex flex-col gap-2">
+                    <span className="text-caption text-ink-45">Куда уходят деньги</span>
+                    {budget.slice(0, 8).map((b) => (
+                      <div key={b.slug} className="grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-1">
+                        <span className="min-w-0 truncate text-caption text-ink-70" title={b.title}>
+                          {b.title}
+                        </span>
+                        <span className="tabular text-caption font-semibold text-ink">{fmtKzt(b.v)}</span>
+                        <span className="col-span-2 block h-1.5 overflow-hidden rounded-full bg-line">
+                          <span className="block h-full rounded-full bg-green" style={{ width: `${Math.max(2, (b.v / maxBudget) * 100)}%` }} />
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+                <section className="card col-span-2 min-w-0 p-6">{pareto ? <Chart spec={pareto} height={360} /> : <Skeleton className="h-80" />}</section>
               </div>
 
               {/* per-problem cards */}
-              <div className="grid grid-cols-3 gap-4">
-                {rows.map((r, i) => (
-                  <ProblemTile key={r.p.slug} r={r} i={i} accepted={!!(r.rec && accepted[r.rec.id])} />
-                ))}
-              </div>
+              <section aria-label="Проблемы и решения">
+                <div className="mb-4">
+                  <h2 className="text-h2 text-ink">Проблемы и рекомендуемые решения</h2>
+                  <p className="mt-0.5 text-caption text-ink-45">От самой серьёзной к менее серьёзной</p>
+                </div>
+                <div className="grid grid-cols-3 gap-6">
+                  {rows.map((r, i) => (
+                    <ProblemTile key={r.p.slug} r={r} i={i} accepted={!!(r.rec && accepted[r.rec.id])} />
+                  ))}
+                </div>
+              </section>
 
-              <div className="grid grid-cols-5 gap-4">
-                <Tile className="col-span-2">{lenses && <Chart spec={lenses} height={300} />}</Tile>
-                <Tile className="col-span-3">
-                  <SectionLabel>План всех проектов</SectionLabel>
+              <div className="grid grid-cols-5 gap-6">
+                <section className="card col-span-2 min-w-0 p-6">{lenses && <Chart spec={lenses} height={380} />}</section>
+                <section className="card col-span-3 min-w-0 p-6">
+                  <h2 className="text-h2 text-ink">План всех проектов</h2>
+                  <p className="mt-0.5 mb-5 text-caption text-ink-45">Сроки реализации по сметам, в годах от старта</p>
                   <Timeline rows={rows} />
-                </Tile>
+                </section>
               </div>
             </>
           )}
@@ -167,56 +203,48 @@ export default function Decisions() {
   )
 }
 
-const Tile = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => (
-  <motion.div
-    initial={{ opacity: 0, y: 16, filter: 'blur(6px)' }}
-    whileInView={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-    viewport={{ once: true }}
-    transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-    className={`glass !rounded-[26px] p-5 ${className}`}
-  >
-    {children}
-  </motion.div>
-)
+const nfmt = (v: number, d: number) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: d, minimumFractionDigits: 0 }).format(v)
 
 function ProblemTile({ r, i, accepted }: { r: Row; i: number; accepted: boolean }) {
-  const tone = severityTone(r.p.severity)
-  const c = TONE[tone]
   const D = DOMAIN[r.p.domain] ?? DOMAIN.society
+  const sev = Math.round(r.p.severity)
   return (
-    <motion.div initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.06, duration: 0.5 }} className="rounded-[26px]">
-      <MagicCard className="h-full !rounded-[26px]" gradientSize={240} gradientColor={alpha(c, 0.1)} gradientFrom={c} gradientTo={TONE.success}>
-        <div className="relative z-40 flex h-full flex-col gap-3 p-5">
-          <button onClick={() => openProblem(r.p.slug)} className="flex items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-400/70">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-[12px]" style={{ background: alpha(c, 0.12), color: c }}>
-              <D.icon className="size-5" />
+    <motion.div variants={fadeUp} initial="hidden" animate="show" custom={i} className="min-w-0">
+      <article className="card card-interactive flex h-full flex-col gap-4 p-5">
+        <div className="flex items-center gap-3">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-paper text-ink">
+            <D.icon className="size-[18px]" strokeWidth={STROKE} aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1 text-caption text-ink-70">{D.ru}</span>
+          <span className="flex items-center gap-2" title={`Серьёзность ${sev} из 100`}>
+            <span className="block h-1.5 w-16 overflow-hidden rounded-full bg-line">
+              <span className="block h-full rounded-full bg-ink" style={{ width: `${sev}%` }} />
             </span>
-            <span className="min-w-0">
-              <span className="block text-[12px] uppercase tracking-[0.1em]" style={{ color: c }}>
-                проблема · {Math.round(r.p.severity)}/100
-              </span>
-              <span className="block truncate text-[17px] font-semibold text-ink-50">{r.p.title}</span>
-            </span>
-          </button>
-          {r.rec ? (
-            <div className="flex flex-1 flex-col gap-1.5 rounded-[16px] bg-mint-400/[0.05] p-3 ring-1 ring-mint-400/15">
-              <span className="inline-flex items-center gap-1 text-[12px] font-semibold uppercase tracking-[0.1em] text-mint-400">
-                <Sparkles className="size-3.5" /> {accepted ? 'принято' : 'рекомендуем'}
-              </span>
-              <span className="text-[15.5px] font-medium leading-snug text-ink-50">{r.rec.title}</span>
-              <span className="text-[14.5px] text-mint-400">{r.rec.effect_text}</span>
-              <span className="mt-auto font-display text-[20px] font-semibold text-gold-400">{fmtKzt(r.rec.capex_kzt)}</span>
-            </div>
-          ) : (
-            <div className="text-[14px] text-ink-300">Решения готовятся</div>
-          )}
-          {r.rec && (
-            <Btn icon={Hammer} size="sm" onClick={() => openProblem(r.p.slug).then(() => buildSolution(r.rec!.id))}>
-              Показать на карте
-            </Btn>
-          )}
+            <span className="tabular text-caption font-semibold text-ink">{sev}</span>
+          </span>
         </div>
-      </MagicCard>
+        <button type="button" onClick={() => openProblem(r.p.slug)} className="rounded-sm text-left">
+          <h3 className="line-clamp-2 text-h2 text-ink">{r.p.title}</h3>
+        </button>
+        {r.rec ? (
+          <div className="well flex flex-1 flex-col gap-1.5 p-4">
+            <span className="inline-flex items-center gap-1 text-caption font-semibold text-green">
+              {accepted && <Check className="size-3.5" strokeWidth={STROKE} aria-hidden />}
+              {accepted ? 'Решение принято' : 'Рекомендуем'}
+            </span>
+            <span className="text-body text-ink">{r.rec.title}</span>
+            <span className="text-body text-green">{r.rec.effect_text}</span>
+            <span className="tabular mt-auto pt-1 text-h2 font-bold text-ink">{fmtKzt(r.rec.capex_kzt)}</span>
+          </div>
+        ) : (
+          <div className="well flex-1 p-4 text-body text-ink-70">Решения готовятся</div>
+        )}
+        {r.rec && (
+          <Btn size="sm" icon={MapIcon} className="self-start" onClick={() => openProblem(r.p.slug).then(() => buildSolution(r.rec!.id))}>
+            Показать на карте
+          </Btn>
+        )}
+      </article>
     </motion.div>
   )
 }
@@ -228,23 +256,16 @@ function Timeline({ rows }: { rows: Row[] }) {
   if (!items.length) return <Skeleton className="h-40" />
   const max = Math.max(...items.map((i) => i.end))
   return (
-    <div className="flex flex-col gap-3">
-      {items.map((it, i) => (
-        <div key={it.key} className="grid grid-cols-[180px_1fr_56px] items-center gap-3">
-          <span className="truncate text-[14px] text-ink-100" title={it.title}>
+    <div className="flex flex-col gap-4">
+      {items.map((it) => (
+        <div key={it.key} className="grid grid-cols-[minmax(0,260px)_1fr_48px] items-center gap-4">
+          <span className="line-clamp-2 text-caption text-ink-70" title={it.title}>
             {it.title}
           </span>
-          <div className="relative h-3.5 rounded-full bg-white/[0.05]">
-            <motion.div
-              className="absolute top-0 h-full rounded-full"
-              style={{ left: `${(it.start / max) * 100}%`, background: `linear-gradient(90deg, ${alpha(TONE.data, 0.6)}, ${TONE.success})`, boxShadow: `0 0 12px ${alpha(TONE.success, 0.45)}` }}
-              initial={{ width: 0 }}
-              whileInView={{ width: `${((it.end - it.start) / max) * 100}%` }}
-              viewport={{ once: true }}
-              transition={{ delay: i * 0.1, duration: 0.9 }}
-            />
+          <div className="relative h-2 rounded-full bg-line">
+            <div className="absolute top-0 h-full rounded-full bg-green" style={{ left: `${(it.start / max) * 100}%`, width: `${Math.max(1.5, ((it.end - it.start) / max) * 100)}%` }} />
           </div>
-          <span className="tabular text-right text-[13px] text-ink-300">{fmtNum(it.end / 12, 1)} г</span>
+          <span className="tabular text-right text-caption text-ink-70">{fmtNum(it.end / 12, 1)} г</span>
         </div>
       ))}
     </div>

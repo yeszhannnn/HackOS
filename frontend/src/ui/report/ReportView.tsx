@@ -63,7 +63,7 @@ export default function ReportView() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="qala-report-overlay fixed inset-0 z-[90] overflow-y-auto bg-ink-950/80 backdrop-blur-md"
+          className="qala-report-overlay scroll-thin fixed inset-0 z-[90] overflow-y-auto bg-ink/40"
           role="dialog"
           aria-label="Отчёт для акимата"
         >
@@ -71,48 +71,53 @@ export default function ReportView() {
             <Btn variant="primary" icon={Printer} onClick={() => window.print()} disabled={!entries?.length}>
               Печать / сохранить PDF
             </Btn>
-            <Btn icon={X} onClick={() => setOpen(false)}>
+            <Btn variant="secondary" icon={X} onClick={() => setOpen(false)}>
               Закрыть
             </Btn>
           </div>
           <motion.article
-            initial={{ y: 30, opacity: 0 }}
+            initial={{ y: 8, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            transition={{ type: 'spring', stiffness: 200, damping: 28 }}
-            className="qala-report-paper mx-auto mb-16 max-w-[820px] rounded-[18px] bg-white p-12 font-sans text-[14px] leading-relaxed text-[#0b161d] shadow-2xl"
+            transition={{ duration: 0.26, ease: [0.22, 0.61, 0.36, 1] }}
+            className="qala-report-paper mx-auto mb-16 max-w-[820px] rounded-xl bg-card p-12 text-label font-normal text-ink shadow-3"
           >
-            <header className="flex items-start justify-between border-b-2 border-[#0b161d] pb-4">
+            <header className="flex items-start justify-between gap-6 border-b border-line-strong pb-5">
               <div>
-                <div className="text-[12px] uppercase tracking-[0.16em] text-[#4d6b78]">Акимат г. Оскемен · аналитическая записка</div>
-                <h1 className="mt-1 font-display text-[24px] font-semibold leading-tight">{selP && entries?.[0] ? entries[0].p.title : 'Проблемы города и рекомендуемые решения'}</h1>
+                <div className="text-caption text-ink-45">Акимат г. Оскемен · аналитическая записка</div>
+                <h1 className="mt-1 text-h1 text-ink">{selP && entries?.[0] ? entries[0].p.title : 'Проблемы города и рекомендуемые решения'}</h1>
               </div>
-              <div className="text-right text-[12px] text-[#4d6b78]">
-                <div className="font-display text-[16px] font-semibold text-[#0b161d]">Qala AI</div>
-                {today}
+              <div className="flex shrink-0 items-center gap-2.5 text-right">
+                <div>
+                  <div className="text-label text-ink">Qala AI</div>
+                  <div className="text-caption text-ink-45">{today}</div>
+                </div>
+                <span aria-hidden className="inline-flex size-8 items-center justify-center rounded-full bg-green text-label font-bold text-card">
+                  Q
+                </span>
               </div>
             </header>
 
-            {!entries && <p className="mt-6 text-[#4d6b78]">Собираем данные для отчёта…</p>}
-            {entries && entries.length === 0 && <p className="mt-6 text-[#4d6b78]">Нет данных для отчёта: сервер данных не ответил.</p>}
+            {!entries && <p className="mt-6 animate-skeleton text-body text-ink-70">Собираем данные для отчёта…</p>}
+            {entries && entries.length === 0 && <p className="mt-6 text-body text-ink-70">Нет данных для отчёта: сервер данных не ответил.</p>}
 
             {entries && entries.length > 1 && (
-              <section className="mt-5 rounded-[10px] bg-[#f4f9fa] p-4">
-                <b>Итого:</b> {entries.length} проблем, бюджет рекомендуемых решений — <b>{fmtKzt(total)}</b>.
+              <section className="well mt-6 px-5 py-4 text-body">
+                <b className="font-semibold">Итого:</b> {entries.length} проблем, бюджет рекомендуемых решений: <b className="font-semibold">{fmtKzt(total)}</b>.
               </section>
             )}
 
             {entries?.map(({ p, s }, i) => (
-              <section key={p.slug} className="mt-6 break-inside-avoid-page">
-                <h2 className="text-[17px] font-semibold">
-                  {i + 1}. {p.title} <span className="font-normal text-[#4d6b78]">· серьёзность {Math.round(p.severity)}/100</span>
+              <section key={p.slug} className="mt-8 break-inside-avoid-page">
+                <h2 className="text-h2 text-ink">
+                  {i + 1}. {p.title} <span className="font-normal text-ink-45">· серьёзность {Math.round(p.severity)}/100</span>
                 </h2>
-                <p className="mt-1">{p.summary}</p>
-                <table className="mt-2 w-full border-collapse text-[13px]">
+                <p className="mt-1 text-body text-ink-70">{p.summary}</p>
+                <table className="mt-3 w-full border-collapse text-label font-normal">
                   <tbody>
                     {p.metrics.map((m) => (
-                      <tr key={m.label} className="border-b border-[#e3edf0]">
-                        <td className="py-1 pr-3 text-[#4d6b78]">{m.label}</td>
-                        <td className="py-1 text-right font-semibold tabular">
+                      <tr key={m.label} className="border-b border-line">
+                        <td className="py-2 pr-3 text-ink-70">{m.label}</td>
+                        <td className="tabular py-2 text-right font-semibold text-ink">
                           {fmtNum(m.value)} {m.unit}
                           {m.is_estimate ? ' (оценка)' : ''}
                         </td>
@@ -121,58 +126,58 @@ export default function ReportView() {
                   </tbody>
                 </table>
                 {p.receipt?.pattern && (
-                  <p className="mt-2">
-                    <b>Закономерность:</b> {p.receipt.pattern.text} {p.receipt.pattern.stat && <span className="font-mono text-[12px]">({p.receipt.pattern.stat})</span>}
+                  <p className="mt-3">
+                    <b className="font-semibold">Закономерность:</b> {p.receipt.pattern.text} {p.receipt.pattern.stat && <span className="text-caption text-ink-70">({p.receipt.pattern.stat})</span>}
                   </p>
                 )}
                 {p.why?.children?.length ? (
                   <p className="mt-1">
-                    <b>Причины:</b> {p.why.children.map((c) => `${c.name}${c.share != null ? ` — ${Math.round(c.share * 100)}%` : ''}`).join('; ')}
+                    <b className="font-semibold">Причины:</b> {p.why.children.map((c) => `${c.name}${c.share != null ? ` — ${Math.round(c.share * 100)}%` : ''}`).join('; ')}
                   </p>
                 ) : null}
                 {s && (
-                  <div className="mt-3 rounded-[10px] border border-[#0ea37a]/40 p-3">
-                    <div className="font-semibold text-[#0ea37a]">
+                  <div className="mt-4 rounded-lg border border-green-line p-5">
+                    <div className="text-label text-green">
                       {accepted[s.id] ? 'Принятое решение' : 'Рекомендуемое решение'}: {s.title}
                     </div>
-                    <p>{s.summary}</p>
-                    <p>
-                      Стоимость: <b>{fmtKzt(s.capex_kzt)}</b>
+                    <p className="mt-1 text-body text-ink">{s.summary}</p>
+                    <p className="mt-2 text-ink-70">
+                      Стоимость: <b className="font-semibold text-ink">{fmtKzt(s.capex_kzt)}</b>
                       {s.opex_kzt_year != null && <> · содержание {fmtKzt(s.opex_kzt_year)}/год</>}
-                      {s.payback_years != null && <> · окупаемость {fmtNum(s.payback_years)} лет</>} · эффект: <b>{s.effect_text}</b>
+                      {s.payback_years != null && <> · окупаемость {fmtNum(s.payback_years)} лет</>} · эффект: <b className="font-semibold text-green">{s.effect_text}</b>
                     </p>
                     {s.monte_carlo && (
-                      <p>
+                      <p className="text-ink-70">
                         Диапазон стоимости (Монте-Карло, 80%): {fmtNum(s.monte_carlo.p10, 1)}–{fmtNum(s.monte_carlo.p90, 1)} {s.monte_carlo.unit}
                       </p>
                     )}
                     {s.costs.length > 0 && (
-                      <table className="mt-2 w-full border-collapse text-[12.5px]">
+                      <table className="mt-3 w-full border-collapse text-caption">
                         <tbody>
                           {s.costs.map((c) => (
-                            <tr key={c.name} className="border-b border-[#e3edf0]">
-                              <td className="py-1 pr-3">{c.name}</td>
-                              <td className="py-1 pr-3 text-[#4d6b78]">{c.analog ?? ''}</td>
-                              <td className="py-1 text-right tabular">{fmtKzt(c.value_kzt)}</td>
+                            <tr key={c.name} className="border-b border-line align-top last:border-b-0">
+                              <td className="py-2 pr-3 text-ink">{c.name}</td>
+                              <td className="py-2 pr-3 text-ink-45">{c.analog ?? ''}</td>
+                              <td className="tabular whitespace-nowrap py-2 text-right font-semibold text-ink">{fmtKzt(c.value_kzt)}</td>
                             </tr>
                           ))}
                         </tbody>
                       </table>
                     )}
                     {s.risks.length > 0 && (
-                      <p className="mt-2">
-                        <b>Риски:</b> {s.risks.map((r) => `${r.name} (${Math.round(r.probability * 100)}%) — ${r.mitigation}`).join('; ')}
+                      <p className="mt-3 text-ink-70">
+                        <b className="font-semibold text-ink">Риски:</b> {s.risks.map((r) => `${r.name} (${Math.round(r.probability * 100)}%) — ${r.mitigation}`).join('; ')}
                       </p>
                     )}
                   </div>
                 )}
-                <p className="mt-2 font-mono text-[11px] text-[#4d6b78]">
+                <p className="mt-3 text-caption text-ink-45">
                   Источники: {p.sources.map((x) => `${x.name}${x.rows ? ` (${fmtInt(x.rows)} строк)` : ''}${x.url ? ` ${x.url}` : ''}`).join('; ')}
                   {p.receipt?.confidence && ` · уверенность ${Math.round(p.receipt.confidence.value * 100)}% (${p.receipt.confidence.method})`}
                 </p>
               </section>
             ))}
-            <footer className="mt-8 border-t border-[#e3edf0] pt-3 text-[11px] text-[#4d6b78]">
+            <footer className="mt-10 border-t border-line pt-4 text-caption text-ink-45">
               Сформировано системой Qala AI. Все цифры получены из открытых источников или моделей с описанным методом; оценки помечены.
             </footer>
           </motion.article>
