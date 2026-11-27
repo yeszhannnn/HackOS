@@ -34,7 +34,7 @@ export async function startAutopilot() {
       label: 'Летим в Оскемен',
       ms: 6500,
       do: () => {
-        if (useApp.getState().screen === 'intro') openCity()
+        if (useApp.getState().screen === 'intro') openCity(true)
         else goScreen('city')
       },
     },

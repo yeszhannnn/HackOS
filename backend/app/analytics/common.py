@@ -42,15 +42,9 @@ SRC = {  # SourceRef shells for receipts
 
 
 # ───────────────────────────── DB
-def _ensure_pool() -> None:
-    if db.pool.closed:
-        db.pool.open(wait=True, timeout=5)
-
-
 def q(sql: str, params: tuple | dict | None = None) -> list[dict]:
     """Parameterised SELECT; returns [] if the table does not exist yet or the DB is down."""
     try:
-        _ensure_pool()
         return db.fetch_all(sql, params)
     except Exception:  # noqa: BLE001 — analytics must degrade gracefully while data is loading
         return []

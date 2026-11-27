@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Body, HTTPException
 from fastapi.responses import StreamingResponse
 
-from app.db import fetch_all, fetch_one
+from app.db import fetch_all, fetch_one, readiness
 
 router = APIRouter(tags=["data"])
 
@@ -46,6 +46,9 @@ def _table_rows() -> dict[str, int]:
 # ───────────────────────────── overview
 @router.get("/overview")
 def overview() -> dict:
+    database = readiness()
+    if database != "ready":
+        raise HTTPException(503, detail={"database": database})
     rows = _table_rows()
     src = _safe("SELECT count(*) AS n, max(last_fetched) AS last FROM core.sources")
     pm = _safe("""SELECT avg(pm25) AS pm, avg(CASE WHEN w.inversion THEN a.pm25 END) AS pm_inv,

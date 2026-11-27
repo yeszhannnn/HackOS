@@ -7,31 +7,35 @@ const NY = 80
 const FALLBACK = 300 // m, Oskemen basin floor (approx.)
 
 let grid: Float32Array | null = null
-let readyResolve: () => void
-export const groundReady = new Promise<void>((r) => (readyResolve = r))
-
 export async function sampleGround(provider: TerrainProvider, level = 12) {
   const [w, s, e, n] = CITY_BBOX
   const pts: Cartographic[] = []
   for (let j = 0; j < NY; j++)
     for (let i = 0; i < NX; i++) pts.push(Cartographic.fromDegrees(w + ((e - w) * i) / (NX - 1), s + ((n - s) * j) / (NY - 1)))
+  let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const res = await Promise.race([
-      sampleTerrain(provider, level, pts, true),
-      new Promise<null>((r) => setTimeout(() => r(null), 25000)),
+      sampleTerrain(provider, level, pts),
+      new Promise<null>((r) => { timer = setTimeout(() => r(null), 4000) }),
     ])
-    if (res) {
-      const g = new Float32Array(NX * NY)
-      for (let k = 0; k < res.length; k++) {
-        const h = res[k].height
-        g[k] = Number.isFinite(h) && h > -500 ? h : FALLBACK
-      }
-      grid = g
+    if (!res) return false
+    const g = new Float32Array(NX * NY)
+    let valid = 0
+    for (let k = 0; k < res.length; k++) {
+      const h = res[k].height
+      const hasHeight = Number.isFinite(h) && h > -500
+      g[k] = hasHeight ? h : FALLBACK
+      if (hasHeight) valid++
     }
+    if (valid === 0) return false
+    grid = g
+    return true
   } catch (err) {
     console.warn('[map] terrain sampling failed, using flat ground', err)
+    return false
+  } finally {
+    clearTimeout(timer)
   }
-  readyResolve()
 }
 
 /** Bilinear terrain height (m above ellipsoid as the active terrain reports it). */

@@ -14,6 +14,7 @@ import {
   ShadowMode,
   ShowGeometryInstanceAttribute,
   VertexFormat,
+  type Viewer,
 } from 'cesium'
 import { SCENE } from '@/ui/tokens'
 import { core } from '../core'
@@ -39,10 +40,10 @@ const state: {
   material: Material | null
   uni: Record<string, string>
   loaded: boolean
-  growStart: number
+  visible: boolean
   hidden: Set<number>
   tinted: Map<number, Color>
-} = { prims: [], recs: [], material: null, uni: {}, loaded: false, growStart: -1, hidden: new Set(), tinted: new Map() }
+} = { prims: [], recs: [], material: null, uni: {}, loaded: false, visible: true, hidden: new Set(), tinted: new Map() }
 
 export const buildings = state
 
@@ -151,14 +152,10 @@ async function fetchGeojson(): Promise<GeoJSON.FeatureCollection | null> {
   }
 }
 
-/** Load (polling until the DATA agent's file exists) and build the primitive. */
-export async function loadBuildings(onReady?: () => void) {
-  let fc: GeoJSON.FeatureCollection | null = null
-  for (let i = 0; i < 40 && !fc && core.alive; i++) {
-    fc = await fetchGeojson()
-    if (!fc) await core.wait(15000)
-  }
-  if (!fc || !core.alive) return
+/** Fetch footprints while terrain loads, then submit geometry in batches. */
+export async function loadBuildings(viewer: Viewer, terrain: Promise<void>) {
+  const [fc] = await Promise.all([fetchGeojson(), terrain])
+  if (!fc || viewer.isDestroyed()) return
   const feats = fc.features
     .filter((f) => f.geometry && (f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon'))
     .map((f) => ({ f, area: Number(f.properties?.area_m2 ?? 0) }))
@@ -176,6 +173,15 @@ export async function loadBuildings(onReady?: () => void) {
   for (const k of Object.keys((material as unknown as { _uniforms: Record<string, unknown> })._uniforms)) uni[k.replace(/_\d+$/, '')] = k
   state.uni = uni
   state.material = material
+  state.prims = []
+  state.recs = []
+  state.loaded = false
+
+  // Keep relative-to-eye uniforms current without requesting extra frames.
+  const centerWC = Cartesian3.fromDegrees(OSKEMEN.lon, OSKEMEN.lat, 0)
+  viewer.scene.preRender.addEventListener(() => {
+    Cartesian3.subtract(centerWC, viewer.scene.camera.positionWC, material.uniforms.centerRTE)
+  })
 
   const appearance = new Appearance({
     material,
@@ -186,8 +192,8 @@ export async function loadBuildings(onReady?: () => void) {
     renderState: (Appearance as unknown as { getDefaultRenderState(t: boolean, c: boolean, r?: unknown): unknown }).getDefaultRenderState(false, true),
   })
 
-  const CHUNK = 6000
-  const recs: BuildingRec[] = []
+  const BATCH = 4000
+  const recs = state.recs
   let instances: GeometryInstance[] = []
   const flush = () => {
     if (!instances.length) return
@@ -199,12 +205,20 @@ export async function loadBuildings(onReady?: () => void) {
       compressVertices: true,
       allowPicking: false,
       shadows: ShadowMode.ENABLED,
+      show: state.visible,
     })
-    core.scene.primitives.add(prim)
+    viewer.scene.primitives.add(prim)
     state.prims.push(prim)
     instances = []
+    core.request()
   }
+  let sliceStart = performance.now()
   for (let i = 0; i < feats.length; i++) {
+    if (i % 256 === 0 && performance.now() - sliceStart >= 6) {
+      await core.wait(0)
+      if (viewer.isDestroyed()) return
+      sliceStart = performance.now()
+    }
     const { f, area } = feats[i]
     const g = f.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon
     const rings = g.type === 'Polygon' ? g.coordinates[0] : g.coordinates[0][0]
@@ -247,30 +261,10 @@ export async function loadBuildings(onReady?: () => void) {
     } catch {
       recs.pop()
     }
-    if (instances.length >= CHUNK) flush()
+    if (instances.length >= (state.prims.length ? BATCH : 1000)) flush()
   }
   flush()
-  state.recs = recs
   state.loaded = true
-
-  // keep uniforms in sync with the camera (RTE centre) and time of day
-  const centerWC = Cartesian3.fromDegrees(OSKEMEN.lon, OSKEMEN.lat, 0)
-  material.uniforms.centerH = 0
-  const tmp = new Cartesian3()
-  core.tick(() => {
-    if (!state.material) return false
-    Cartesian3.subtract(centerWC, core.scene.camera.positionWC, tmp)
-    state.material.uniforms.centerRTE = Cartesian3.clone(tmp, state.material.uniforms.centerRTE)
-    if (state.growStart >= 0) {
-      const e = core.t - state.growStart
-      state.material.uniforms.grow = e * 2600
-      if (e > 9) {
-        state.material.uniforms.grow = 1e7
-        state.growStart = -1
-      }
-    }
-  })
-  onReady?.()
 }
 
 export function setBuildingsNight(night: number) {
@@ -278,14 +272,24 @@ export function setBuildingsNight(night: number) {
 }
 
 export function setBuildingsVisible(v: boolean) {
+  state.visible = v
   for (const p of state.prims) p.show = v
 }
 
 /** Radial "the city grows out of the ground" reveal. */
+let stopGrowth: (() => void) | undefined
+
 export function growBuildings() {
-  if (!state.material) return
-  state.material.uniforms.grow = 0
-  state.growStart = core.t
+  const material = state.material
+  if (!material) return
+  stopGrowth?.()
+  material.uniforms.grow = 0
+  stopGrowth = core.tween(9, (k) => {
+    material.uniforms.grow = k * 23400
+  }, () => {
+    material.uniforms.grow = 1e7
+    stopGrowth = undefined
+  })
 }
 
 function forEachInstance(fn: (prim: Primitive, rec: BuildingRec) => void, ids: Iterable<number>) {

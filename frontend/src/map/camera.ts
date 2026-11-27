@@ -33,7 +33,7 @@ function shotTargetHeight(s: Shot) {
   return s.range < 200000 ? groundHeight(s.lon, s.lat) : 0
 }
 
-function applyShot(s: Shot) {
+export function applyShot(s: Shot) {
   const cam = core.scene.camera
   const target = Cartesian3.fromDegrees(s.lon, s.lat, shotTargetHeight(s))
   cam.lookAt(target, new HeadingPitchRange(CMath.toRadians(s.heading), CMath.toRadians(s.pitch), s.range))

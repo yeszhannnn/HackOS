@@ -21,7 +21,7 @@ export default defineConfig({
       })),
     }),
   ],
-  resolve: { alias: { '@': path.resolve(__dirname, './src') } },
+  resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
   server: {
     host: true,
     port: 5173,
@@ -29,10 +29,12 @@ export default defineConfig({
   },
   build: {
     chunkSizeWarningLimit: 6000,
-    // Cesium and ECharts change rarely: separate files cache independently and download in parallel
+    // Keep the map and chart engines cacheable without pulling React into either chunk.
     rolldownOptions: {
       output: {
-        advancedChunks: {
+        strictExecutionOrder: true,
+        codeSplitting: {
+          includeDependenciesRecursively: false,
           groups: [
             { name: 'cesium', test: /node_modules[\\/](cesium|@cesium|resium)/ },
             { name: 'echarts', test: /node_modules[\\/](echarts|zrender|echarts-for-react)/ },

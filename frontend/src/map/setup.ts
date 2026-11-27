@@ -2,11 +2,13 @@
 import {
   Cartesian3,
   Cesium3DTileset,
+  buildModuleUrl,
   Color,
   ColorGeometryInstanceAttribute,
   Credit,
   EllipseGeometry,
   GeometryInstance,
+  GeographicTilingScheme,
   PerInstanceColorAppearance,
   Primitive,
   ImageryLayer,
@@ -39,17 +41,21 @@ export const IMAGERY = { brightness: 1.02, contrast: 1.02, saturation: 0.9, gamm
 /** Resting values of the atmosphere (weather darkens relative to these). */
 export const SKY = { brightness: 0.05, saturation: -0.35, hue: 0, ground: 0.05 }
 
+export function previewImagery() {
+  return new ImageryLayer(new UrlTemplateImageryProvider({
+    url: `${buildModuleUrl('Assets/Textures/NaturalEarthII')}/{z}/{x}/{reverseY}.jpg`,
+    tilingScheme: new GeographicTilingScheme(),
+    maximumLevel: 2,
+    credit: new Credit('Natural Earth II'),
+  }))
+}
+
 export function baseImagery() {
-  const layer = ImageryLayer.fromProviderAsync(
-    Promise.resolve(
-      new UrlTemplateImageryProvider({
-        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-        maximumLevel: 19,
-        credit: new Credit('Imagery © Esri, Maxar, Earthstar Geographics'),
-      }),
-    ),
-    {},
-  )
+  const layer = new ImageryLayer(new UrlTemplateImageryProvider({
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    maximumLevel: 19,
+    credit: new Credit('Imagery © Esri, Maxar, Earthstar Geographics'),
+  }))
   // natural satellite: no tint, no grading — just a touch calmer than the raw tiles
   layer.brightness = IMAGERY.brightness
   layer.contrast = IMAGERY.contrast
@@ -58,8 +64,9 @@ export function baseImagery() {
   return layer
 }
 
-export function initialTerrain(): TerrainProvider {
-  return terrariumTerrain()
+export function setImageryBrightness(factor: number) {
+  const layers = core.scene.imageryLayers
+  for (let i = 0; i < layers.length; i++) layers.get(i).brightness = IMAGERY.brightness * factor
 }
 
 /** Local (UTC+5) hour → Julian date on a fixed late-summer day (green imagery, long shadows). */
@@ -170,8 +177,6 @@ export function configureViewer(viewer: Viewer) {
   )
   atmosStage.enabled = false
 
-  addPoleCaps(viewer)
-
   viewer.clock.currentTime = hourToJulian(15.5)
   viewer.clock.shouldAnimate = true
   viewer.clock.multiplier = 1
@@ -180,58 +185,90 @@ export function configureViewer(viewer: Viewer) {
   viewer.cesiumWidget.creditContainer.classList.add('qala-credits')
 }
 
-/** Upgrade to keyed providers if keys are present. Returns the terrain provider to sample heights from. */
-export async function applyKeyedProviders(viewer: Viewer): Promise<void> {
-  let terrain: TerrainProvider = viewer.terrainProvider
+/** Render the ellipsoid first, then upgrade it as terrain becomes available. */
+export async function loadTerrain(viewer: Viewer): Promise<void> {
+  let terrain: TerrainProvider | undefined
   if (ION_TOKEN) {
     try {
       Ion.defaultAccessToken = ION_TOKEN
-      terrain = await createWorldTerrainAsync({ requestVertexNormals: true, requestWaterMask: false })
-      viewer.terrainProvider = terrain
-      removePoleCaps() // world terrain covers the poles itself
+      terrain = await Promise.race([
+        createWorldTerrainAsync({ requestVertexNormals: true, requestWaterMask: false }),
+        core.wait(3000).then(() => undefined),
+      ])
     } catch (e) {
       console.warn('[map] Ion terrain failed, keeping Terrarium', e)
     }
   }
-  if (GOOGLE_KEY || (ION_TOKEN && PHOTOREAL)) {
-    try {
-      googleTileset = GOOGLE_KEY
-        ? await createGooglePhotorealistic3DTileset({ key: GOOGLE_KEY })
-        : await createGooglePhotorealistic3DTileset()
-      googleTileset.show = false // shown in city stage only (see camera stage handler)
-      viewer.scene.primitives.add(googleTileset)
-    } catch (e) {
-      console.warn('[map] Google 3D tiles failed', e)
-      googleTileset = null
-    }
+  if (viewer.isDestroyed()) return
+  const provider = terrain ?? terrariumTerrain()
+  const ready = await sampleGround(provider)
+  if (!ready || viewer.isDestroyed()) return
+  viewer.terrainProvider = provider
+  if (!terrain) addPoleCaps(viewer)
+}
+
+let photorealViewer: Viewer | undefined
+let photorealRequested = false
+let photorealReady = false
+let photorealWanted = false
+
+/** Keep the satellite globe visible until Google has a tile to render. */
+export function setPhotorealMode(viewer: Viewer, wanted: boolean) {
+  if (photorealViewer !== viewer) {
+    photorealViewer = viewer
+    photorealRequested = false
+    photorealReady = false
+    googleTileset = null
   }
-  await sampleGround(terrain)
+  photorealWanted = wanted
+  if (googleTileset) googleTileset.show = wanted
+  viewer.scene.globe.show = !(wanted && photorealReady)
+  viewer.scene.requestRender()
+  if (!wanted || photorealRequested || (!GOOGLE_KEY && (!ION_TOKEN || !PHOTOREAL))) return
+  photorealRequested = true
+  if (ION_TOKEN) Ion.defaultAccessToken = ION_TOKEN
+
+  void createGooglePhotorealistic3DTileset({ key: GOOGLE_KEY || undefined }, { maximumScreenSpaceError: 24 })
+    .then((tileset) => {
+      if (viewer.isDestroyed() || photorealViewer !== viewer) {
+        tileset.destroy()
+        return
+      }
+      googleTileset = tileset
+      tileset.show = photorealWanted
+      viewer.scene.primitives.add(tileset)
+      const unsubscribe = tileset.tileVisible.addEventListener(() => {
+        photorealReady = true
+        unsubscribe()
+        const afterRender = viewer.scene.postRender.addEventListener(() => {
+          afterRender()
+          tileset.maximumScreenSpaceError = 16
+          setPhotorealMode(viewer, photorealWanted)
+        })
+      })
+      viewer.scene.requestRender()
+    })
+    .catch((e) => console.warn('[map] Google 3D tiles failed, keeping satellite imagery', e))
 }
 
 /**
  * The key-less Terrarium terrain is Web-Mercator, so the globe has no tiles beyond ±85.05° —
  * a hole that showed the page through it ("white oval" at the North Pole). Close it with quiet ice caps.
  */
-let poleCaps: Primitive | null = null
-export function addPoleCaps(viewer: Viewer) {
-  if (poleCaps) return
+function addPoleCaps(viewer: Viewer) {
   const r = 562000 // pole → 85.05° ≈ 551 km, plus a small overlap
   const cap = (lat: number, h: number, hex: string) =>
     new GeometryInstance({
       geometry: new EllipseGeometry({ center: Cartesian3.fromDegrees(0, lat), semiMajorAxis: r, semiMinorAxis: r, height: h, granularity: 0.02, vertexFormat: PerInstanceColorAppearance.FLAT_VERTEX_FORMAT }),
       attributes: { color: ColorGeometryInstanceAttribute.fromColor(Color.fromCssColorString(hex)) },
     })
-  poleCaps = viewer.scene.primitives.add(
+  viewer.scene.primitives.add(
     new Primitive({
       geometryInstances: [cap(90, 0, SCENE.poleNorth), cap(-90, 2700, SCENE.poleSouth)],
       appearance: new PerInstanceColorAppearance({ flat: true, translucent: false }),
       asynchronous: false,
     }),
   )
-}
-function removePoleCaps() {
-  if (poleCaps && core.alive) core.scene.primitives.remove(poleCaps)
-  poleCaps = null
 }
 
 export async function addOsmBuildings(viewer: Viewer) {

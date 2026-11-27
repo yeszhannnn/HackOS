@@ -4,14 +4,13 @@ import type { SceneAction } from '@/types/contracts'
 import { useApp } from '@/store/app'
 import { core } from './core'
 import { flyTo } from './camera'
-import { hourToJulian, currentLocalHour, IMAGERY } from './setup'
+import { hourToJulian, currentLocalHour, setImageryBrightness, setPhotorealMode } from './setup'
 import { setWeather, clearWeather } from './fx/weather'
 import { setPlume, clearPlume, setInversion, clearInversion, setFlood, clearFlood } from './fx/env'
 import { build, clearBuilds } from './fx/construct'
 import { route, highlight, callout, heatmap, clearAnnotations, clearHeatmaps, focusZone } from './fx/annotate'
 import { clearOverlay } from './overlay'
-import { setBuildingsNight, setBuildingsVisible } from './layers/buildings'
-import { googleTileset } from './setup'
+import { setBuildingsNight } from './layers/buildings'
 import { setSelected } from './layers/markers'
 
 let busy = false
@@ -35,8 +34,7 @@ export function updateNight() {
   const n = h >= 12 ? Math.min(1, Math.max(0, (h - 18) / 2.5)) : Math.min(1, Math.max(0, (6.5 - h) / 2))
   setBuildingsNight(n)
   // the ground dims with the buildings so night reads as one coherent scene
-  const base = core.alive ? core.scene.imageryLayers.get(0) : undefined
-  if (base) base.brightness = IMAGERY.brightness * (1 - 0.62 * n)
+  setImageryBrightness(1 - 0.62 * n)
 }
 
 /**
@@ -45,12 +43,16 @@ export function updateNight() {
  * terrain + satellite + data-driven extruded buildings; clearScenario returns to photoreal.
  */
 const ANALYTIC = new Set(['flood', 'plume', 'inversion', 'heatmap', 'build', 'route', 'highlight'])
+let analysisMode = false
+
+export function syncMapMode() {
+  const { screen, cameraStage } = useApp.getState()
+  setPhotorealMode(core.viewer, screen === 'city' && cameraStage === 'city' && !analysisMode)
+}
+
 export function setAnalysisMode(on: boolean) {
-  if (!googleTileset || useApp.getState().cameraStage !== 'city') return
-  googleTileset.show = !on
-  core.viewer.scene.globe.show = on
-  setBuildingsVisible(on)
-  core.request()
+  analysisMode = on
+  syncMapMode()
 }
 
 export function clearScenario() {

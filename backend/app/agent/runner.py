@@ -218,19 +218,27 @@ async def run_agent(messages: list[dict], *, client=None) -> AsyncIterator[dict]
         # tool results, in completion order
         results: dict[str, T.ToolOutcome] = {}
         meta = {task: (cid, name, args) for cid, name, args, task in calls}
-        async for task in asyncio.as_completed(list(meta)):
-            out = await task
-            cid, name, args = meta[task]
-            results[cid] = out
-            for e in out.events:
-                yield e
-            if name == "final_receipt" and ctx.receipt:
-                yield {"type": "receipt", "receipt": ctx.receipt}
-            status = "completed" if out.ok else "error"
-            yield {"type": "tool", "id": cid, "name": name, "args": _short_args(args), "status": status,
-                   "summary": out.summary}
-            if name != "final_receipt":
-                yield _ev_step(f"s-{cid}", T.step_label(name, args), status, out.summary)
+        pending = set(meta)
+        try:
+            # asyncio.wait returns the original Tasks on Python 3.12 as well as 3.13+.
+            while pending:
+                finished, pending = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+                for task in finished:
+                    out = task.result()
+                    cid, name, args = meta[task]
+                    results[cid] = out
+                    for e in out.events:
+                        yield e
+                    if name == "final_receipt" and ctx.receipt:
+                        yield {"type": "receipt", "receipt": ctx.receipt}
+                    status = "completed" if out.ok else "error"
+                    yield {"type": "tool", "id": cid, "name": name, "args": _short_args(args), "status": status,
+                           "summary": out.summary}
+                    if name != "final_receipt":
+                        yield _ev_step(f"s-{cid}", T.step_label(name, args), status, out.summary)
+        finally:
+            for task in pending:
+                task.cancel()
 
         for it in output_items:
             d = it.model_dump(exclude_none=True) if hasattr(it, "model_dump") else it

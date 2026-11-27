@@ -20,7 +20,7 @@ import {
 } from 'cesium'
 import type { WeatherKind } from '@/types/contracts'
 import { core } from '../core'
-import { atmosStage, IMAGERY, SKY } from '../setup'
+import { atmosStage, setImageryBrightness, SKY } from '../setup'
 import { SCENE } from '@/ui/tokens'
 import { sprites } from '../icons'
 import { swirlMaterial } from '../materials'
@@ -104,8 +104,7 @@ function sky(dark: number) {
   const s = core.scene
   if (s.skyAtmosphere) s.skyAtmosphere.brightnessShift = SKY.brightness - dark * 0.6
   s.globe.atmosphereBrightnessShift = SKY.ground - dark * 0.4
-  const base = s.imageryLayers.get(0)
-  if (base) base.brightness = IMAGERY.brightness * (1 - dark * 0.4)
+  setImageryBrightness(1 - dark * 0.4)
 }
 const col = (hex: string, a = 1) => Color.fromCssColorString(hex).withAlpha(a)
 

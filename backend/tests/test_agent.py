@@ -1,13 +1,46 @@
 """Agent safety & plumbing tests: SQL guard, scene validation, rate limiter, demo-cache matching, provenance."""
 import asyncio
 import json
+from types import SimpleNamespace
 
 import pytest
 
 from app.agent import cache, tools as T
 from app.agent.guard import SQLGuardError, TokenBucket, clean_history, guard_sql
-from app.agent.runner import instant_scene, numbers_in_text
+from app.agent.runner import instant_scene, numbers_in_text, run_agent
 from app.agent.schemas import validate_scene_actions
+
+
+def test_live_agent_finishes_after_model_tool_call(monkeypatch):
+    call = {"type": "function_call", "name": "list_problems", "call_id": "call_1", "arguments": "{}"}
+    rounds = []
+
+    async def stream(*events):
+        for event in events:
+            yield event
+
+    async def create(**kwargs):
+        rounds.append(list(kwargs["input"]))
+        if len(rounds) == 1:
+            return stream(
+                SimpleNamespace(type="response.output_item.done", item=SimpleNamespace(**call)),
+                SimpleNamespace(type="response.completed", response=SimpleNamespace(output=[call])),
+            )
+        return stream(SimpleNamespace(type="response.output_text.delta", delta="Нашёл проблемы города."))
+
+    monkeypatch.setattr(T, "run_tool", lambda *_args: T.ToolOutcome({"problems": ["smog"]}, "найдена проблема"))
+    client = SimpleNamespace(responses=SimpleNamespace(create=create))
+
+    async def collect():
+        messages = [{"role": "user", "content": "Что вы нашли в городе?"}]
+        return [event async for event in run_agent(messages, client=client)]
+
+    events = asyncio.run(collect())
+    assert any(event["type"] == "tool" and event["status"] == "completed" for event in events)
+    assert any(event["type"] == "text" for event in events)
+    assert rounds[1][-1]["type"] == "function_call_output"
+    assert rounds[1][-1]["call_id"] == "call_1"
+    assert events[-1] == {"type": "done"}
 
 
 # ───────────── SQL guard

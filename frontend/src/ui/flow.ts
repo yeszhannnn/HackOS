@@ -10,12 +10,13 @@ export const cancelFlight = () => {
   timers = []
 }
 
-/** Intro → city with the "globe → Kazakhstan → Oskemen" camera sequence. */
-export function openCity() {
+/** Open directly on the city. The guided tour uses the cinematic entrance. */
+export function openCity(cinematic = false) {
   const s = useApp.getState()
   cancelFlight()
+  s.setCameraStage(cinematic ? 'globe' : 'city')
   s.setScreen('city')
-  s.setCameraStage('globe')
+  if (!cinematic) return
   dispatchScene([{ type: 'flyTo', target: 'kazakhstan', duration: 2.4 }])
   later(2500, () => {
     useApp.getState().setCameraStage('kazakhstan')
