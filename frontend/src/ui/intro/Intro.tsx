@@ -88,7 +88,7 @@ export default function Intro() {
         )}
 
         <motion.div {...rise(5)} className="mt-10 flex flex-wrap items-center justify-center gap-3">
-          <Btn variant="primary" size="lg" iconRight={ArrowRight} onClick={openCity} className="h-14 px-8 text-[16px]" data-autofocus>
+          <Btn variant="primary" size="lg" iconRight={ArrowRight} onClick={() => openCity()} className="h-14 px-8 text-[16px]" data-autofocus>
             {t('openCity')}
           </Btn>
           <Btn variant="secondary" size="lg" icon={Play} onClick={() => startAutopilot()} className="h-14 px-7 text-[16px]">

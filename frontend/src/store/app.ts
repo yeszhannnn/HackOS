@@ -11,6 +11,7 @@ export type CameraStage = 'globe' | 'kazakhstan' | 'city'
 
 interface AppState {
   screen: Screen
+  mapOpened: boolean
   setScreen: (s: Screen) => void
 
   cameraStage: CameraStage
@@ -43,7 +44,8 @@ let seq = 0
 
 export const useApp = create<AppState>((set) => ({
   screen: 'intro',
-  setScreen: (screen) => set({ screen }),
+  mapOpened: false,
+  setScreen: (screen) => set((s) => ({ screen, mapOpened: s.mapOpened || screen === 'city' })),
 
   cameraStage: 'globe',
   setCameraStage: (cameraStage) => set({ cameraStage }),

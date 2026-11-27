@@ -1,7 +1,6 @@
-/** Owner: UI/UX. App shell: intro → city / datalab / decisions screens. The Cesium map is ALWAYS mounted. */
-import { useEffect, useRef } from 'react'
+/** Owner: UI/UX. App shell: intro → city / datalab / decisions screens. */
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig } from 'motion/react'
-import CityMap from '@/map/CityMap'
 import { useApp } from '@/store/app'
 import Intro from '@/ui/intro/Intro'
 import TopBar from '@/ui/shell/TopBar'
@@ -19,6 +18,9 @@ import ReportView from '@/ui/report/ReportView'
 import { useProblems, isMock } from '@/ui/data'
 import { useUI } from '@/ui/uiStore'
 
+const loadCityMap = () => import('@/map/CityMap')
+type CityMapComponent = Awaited<ReturnType<typeof loadCityMap>>['default']
+
 if (import.meta.env.DEV && typeof window !== 'undefined') {
   // dev-only handle for Playwright checks
   ;(window as unknown as Record<string, unknown>).__qala = { useApp, useUI }
@@ -26,11 +28,29 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
 
 export default function App() {
   const screen = useApp((s) => s.screen)
+  const mapOpened = useApp((s) => s.mapOpened)
   const selected = useApp((s) => s.selectedProblem)
   const chatOpen = useApp((s) => s.chatOpen)
   const smeta = useUI((s) => s.smetaOpen)
   const touring = useUI((s) => s.autopilot.running)
+  const lang = useApp((s) => s.lang)
   const problems = useProblems()
+  const [CityMap, setCityMap] = useState<CityMapComponent | null>()
+
+  useEffect(() => {
+    let active = true
+    // Prepare the component after the intro paints, or immediately if the city was opened.
+    const timer = window.setTimeout(() => {
+      void loadCityMap().then(
+        ({ default: Map }) => { if (active) setCityMap(() => Map) },
+        () => { if (active && mapOpened) setCityMap(null) },
+      )
+    }, mapOpened ? 0 : 650)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [mapOpened])
 
   // keep the store's problem list in sync (the map and the agent read it from there)
   useEffect(() => {
@@ -73,9 +93,21 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative h-full w-full overflow-hidden bg-paper">
-        {/* 3D city — never unmounted (Cesium must survive) */}
+        {/* Keep the viewer and its tile cache after the first city visit. */}
         <div className="absolute inset-0" aria-hidden={!onCity}>
-          <CityMap />
+          {mapOpened && CityMap && <CityMap />}
+          {onCity && CityMap === undefined && (
+            <div className="absolute inset-0 grid place-items-center text-body text-ink-70" role="status">
+              {lang === 'kk' ? 'Карта жүктелуде…' : 'Загружаем карту…'}
+            </div>
+          )}
+          {onCity && CityMap === null && (
+            <div className="absolute inset-0 grid place-items-center text-body text-ink-70" role="alert">
+              <button className="pressable rounded-md border border-line bg-card px-4 py-3" onClick={() => window.location.reload()}>
+                {lang === 'kk' ? 'Карта жүктелмеді. Бетті жаңарту' : 'Карта не загрузилась. Обновить страницу'}
+              </button>
+            </div>
+          )}
         </div>
 
         <AnimatePresence>{screen === 'intro' && <Intro key="intro" />}</AnimatePresence>

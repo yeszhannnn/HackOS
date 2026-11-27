@@ -18,6 +18,7 @@ function decoded(level: number, x: number, y: number): Promise<Float32Array> {
       if (!res.ok) throw new Error(`terrarium ${k}: ${res.status}`)
       const img = await createImageBitmap(await res.blob())
       ctx.drawImage(img, 0, 0)
+      img.close()
       const d = ctx.getImageData(0, 0, 256, 256).data
       const out = new Float32Array(256 * 256)
       for (let i = 0; i < 256 * 256; i++) out[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768

@@ -1,55 +1,50 @@
 /** Owner: 3D/VFX. Full-screen Cesium digital twin. Listens to the scene bus (useApp.sceneQueue). */
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Viewer, type CesiumComponentRef } from 'resium'
-import { Cartesian3, ScreenSpaceEventHandler, ScreenSpaceEventType, type Viewer as CViewer } from 'cesium'
+import { ScreenSpaceEventHandler, ScreenSpaceEventType, type Viewer as CViewer } from 'cesium'
 import { useApp, dispatchScene } from '@/store/app'
 import { core } from './core'
-import { baseImagery, configureViewer, applyKeyedProviders, initialTerrain, googleTileset } from './setup'
+import { baseImagery, configureViewer, loadTerrain, previewImagery } from './setup'
 import { SHOTS } from './geo'
 import { groundHeight } from './ground'
-import { markUserInput, startSpin, flyTo } from './camera'
+import { applyShot, markUserInput, startSpin, flyTo } from './camera'
 import { loadBuildings, growBuildings, setBuildingsVisible, buildings } from './layers/buildings'
 import { setMarkers, setHover, setSelected, setMarkersVisible } from './layers/markers'
 import { showRegions } from './layers/regions'
-import { startExecutor, setTimeOfDay, updateNight, clearScenario } from './executor'
+import { startExecutor, setTimeOfDay, updateNight, clearScenario, syncMapMode } from './executor'
 import { Overlay, setSplit } from './overlay'
 import './map.css'
-
-const baseLayer = baseImagery()
-const terrain = initialTerrain()
 
 function boot(viewer: CViewer) {
   core.attach(viewer)
   configureViewer(viewer)
+  viewer.imageryLayers.add(baseImagery())
   const cam = viewer.scene.camera
-  cam.setView({ destination: Cartesian3.fromDegrees(SHOTS.globe.lon, SHOTS.globe.lat, SHOTS.globe.range) })
-  startSpin()
+  const initialStage = useApp.getState().cameraStage
+  applyShot(SHOTS[initialStage === 'city' ? 'oskemen' : initialStage])
+  if (initialStage === 'globe') startSpin()
   updateNight()
   const cleanups: (() => void)[] = []
 
-  // ground heights → buildings + markers
-  void applyKeyedProviders(viewer).then(() => {
-    if (!core.alive) return
-    setMarkers(useApp.getState().problems)
-    void loadBuildings(() => {
-      if (useApp.getState().cameraStage === 'city') growBuildings()
-    })
+  // The first frame uses the local basemap. Start heavy layers afterwards.
+  const firstFrame = viewer.scene.postRender.addEventListener(() => {
+    firstFrame()
+    const detailTimer = window.setTimeout(() => {
+      if (viewer.isDestroyed()) return
+      const terrain = loadTerrain(viewer)
+      void terrain.then(() => {
+        if (!viewer.isDestroyed()) setMarkers(useApp.getState().problems)
+      })
+      void loadBuildings(viewer, terrain).then(() => {
+        if (!viewer.isDestroyed()) updateNight()
+      })
+      syncMapMode()
+    }, 0)
+    cleanups.push(() => clearTimeout(detailTimer))
   })
-  cleanups.push(startExecutor())
+  cleanups.push(firstFrame, startExecutor())
 
   // store → layers
-  let prevStage = useApp.getState().cameraStage
-  const applyStage = (stage: string) => {
-    const city = stage === 'city'
-    if (googleTileset) {
-      googleTileset.show = city
-      viewer.scene.globe.show = !city
-      setBuildingsVisible(!city) // photoreal mesh already contains buildings
-    }
-    if (city && prevStage !== 'city') growBuildings()
-    prevStage = stage as typeof prevStage
-    core.request()
-  }
   const applyScreen = (screen: string) => {
     viewer.useDefaultRenderLoop = screen === 'city'
     if (viewer.useDefaultRenderLoop) core.request()
@@ -58,17 +53,19 @@ function boot(viewer: CViewer) {
   cleanups.push(
     useApp.subscribe((s, p) => {
       if (s.problems !== p.problems) setMarkers(s.problems)
-      if (s.cameraStage !== p.cameraStage) applyStage(s.cameraStage)
       if (s.screen !== p.screen) applyScreen(s.screen)
+      if (s.cameraStage !== p.cameraStage || s.screen !== p.screen) syncMapMode()
     }),
   )
+  setMarkers(useApp.getState().problems)
   setSelected(useApp.getState().selectedProblem)
 
   // altitude-driven layers: regions choropleth from high up, city detail when low
   let high: boolean | null = null
   let low: boolean | null = null
+  let buildingsVisible: boolean | null = null
   cleanups.push(
-    core.tick(() => {
+    viewer.scene.preUpdate.addEventListener(() => {
       const h = cam.positionCartographic.height
       const isHigh = h > 420000 && h < 1.4e7
       if (isHigh !== high) {
@@ -79,8 +76,11 @@ function boot(viewer: CViewer) {
       if (isLow !== low) {
         low = isLow
         setMarkersVisible(isLow)
-        setBuildingsVisible(isLow && !(googleTileset && googleTileset.show))
       }
+      const showBuildings = isLow && viewer.scene.globe.show
+      if (showBuildings === buildingsVisible) return
+      buildingsVisible = showBuildings
+      setBuildingsVisible(showBuildings)
     }),
   )
 
@@ -98,6 +98,7 @@ function boot(viewer: CViewer) {
   }, ScreenSpaceEventType.LEFT_CLICK)
   let lastHover = 0
   handler.setInputAction((e: { endPosition: { x: number; y: number } }) => {
+    if (!low) return
     const now = performance.now()
     if (now - lastHover < 60) return
     lastHover = now
@@ -121,6 +122,7 @@ function boot(viewer: CViewer) {
 }
 
 export default function CityMap() {
+  const [baseLayer] = useState(previewImagery)
   const teardown = useRef<(() => void) | null>(null)
   const booted = useRef<CViewer | null>(null)
 
@@ -155,7 +157,6 @@ export default function CityMap() {
         ref={ref}
         full
         baseLayer={baseLayer}
-        terrainProvider={terrain}
         baseLayerPicker={false}
         geocoder={false}
         timeline={false}
