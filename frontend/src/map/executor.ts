@@ -10,7 +10,8 @@ import { setPlume, clearPlume, setInversion, clearInversion, setFlood, clearFloo
 import { build, clearBuilds } from './fx/construct'
 import { route, highlight, callout, heatmap, clearAnnotations, clearHeatmaps } from './fx/annotate'
 import { clearOverlay } from './overlay'
-import { setBuildingsNight } from './layers/buildings'
+import { setBuildingsNight, setBuildingsVisible } from './layers/buildings'
+import { googleTileset } from './setup'
 import { severityTone } from './geo'
 import { setSelected } from './layers/markers'
 
@@ -36,7 +37,22 @@ export function updateNight() {
   setBuildingsNight(n)
 }
 
+/**
+ * Photoreal Google tiles look like the real world but cannot carry our draped analytics
+ * (plume raster, flood water, zones). For analytic actions we switch to "analysis mode":
+ * terrain + satellite + data-driven extruded buildings; clearScenario returns to photoreal.
+ */
+const ANALYTIC = new Set(['flood', 'plume', 'inversion', 'heatmap', 'build', 'route', 'highlight'])
+export function setAnalysisMode(on: boolean) {
+  if (!googleTileset || useApp.getState().cameraStage !== 'city') return
+  googleTileset.show = !on
+  core.viewer.scene.globe.show = on
+  setBuildingsVisible(on)
+  core.request()
+}
+
 export function clearScenario() {
+  setAnalysisMode(false)
   clearBuilds()
   clearAnnotations()
   clearHeatmaps()
@@ -48,6 +64,7 @@ export function clearScenario() {
 }
 
 async function apply(a: SceneAction): Promise<number> {
+  if (ANALYTIC.has(a.type) && !(a.type === 'plume' && !a.enabled)) setAnalysisMode(true)
   switch (a.type) {
     case 'flyTo': {
       const p = flyTo(a.target, a)

@@ -19,12 +19,12 @@ export default function ChatDock() {
         data-coach="chat"
         aria-hidden={!open}
         initial={false}
-        animate={open ? { x: 0, opacity: 1, filter: 'blur(0px)' } : { x: -CHAT_W - 40, opacity: 0, filter: 'blur(8px)' }}
+        animate={open ? { x: 0, opacity: 1 } : { x: -CHAT_W - 40, opacity: 0 }}
         transition={{ type: 'spring', stiffness: 260, damping: 32 }}
         className="pointer-events-auto absolute bottom-4 left-4 top-[92px] z-30"
         style={{ width: CHAT_W, pointerEvents: open ? 'auto' : 'none' }}
       >
-        <div className="h-full w-full">
+        <div className="glass-strong h-full w-full overflow-hidden !rounded-[28px]">
           <AgentPanel />
         </div>
         <button

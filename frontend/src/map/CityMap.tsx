@@ -44,6 +44,7 @@ function boot(viewer: CViewer) {
     if (googleTileset) {
       googleTileset.show = city
       viewer.scene.globe.show = !city
+      setBuildingsVisible(!city) // photoreal mesh already contains buildings
     }
     if (city && prevStage !== 'city') growBuildings()
     prevStage = stage as typeof prevStage
@@ -78,7 +79,7 @@ function boot(viewer: CViewer) {
       if (isLow !== low) {
         low = isLow
         setMarkersVisible(isLow)
-        setBuildingsVisible(isLow)
+        setBuildingsVisible(isLow && !(googleTileset && googleTileset.show))
       }
     }),
   )

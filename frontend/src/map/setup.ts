@@ -22,6 +22,8 @@ import { OSKEMEN } from './geo'
 
 const ION_TOKEN = import.meta.env.VITE_CESIUM_ION_TOKEN as string | undefined
 const GOOGLE_KEY = import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined
+// Google Photorealistic 3D Tiles can also be streamed through Cesium ion (asset 2275207) — no Google key needed
+const PHOTOREAL = import.meta.env.VITE_PHOTOREAL === '1'
 
 export const keyed = { ion: !!ION_TOKEN, google: !!GOOGLE_KEY }
 export let googleTileset: Cesium3DTileset | null = null
@@ -200,9 +202,11 @@ export async function applyKeyedProviders(viewer: Viewer): Promise<void> {
       console.warn('[map] Ion terrain failed, keeping Terrarium', e)
     }
   }
-  if (GOOGLE_KEY) {
+  if (GOOGLE_KEY || (ION_TOKEN && PHOTOREAL)) {
     try {
-      googleTileset = await createGooglePhotorealistic3DTileset({ key: GOOGLE_KEY })
+      googleTileset = GOOGLE_KEY
+        ? await createGooglePhotorealistic3DTileset({ key: GOOGLE_KEY })
+        : await createGooglePhotorealistic3DTileset()
       googleTileset.show = false // shown in city stage only (see camera stage handler)
       viewer.scene.primitives.add(googleTileset)
     } catch (e) {
