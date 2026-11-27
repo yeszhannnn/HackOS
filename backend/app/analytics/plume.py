@@ -57,12 +57,16 @@ PARAMS = {
                       "is_estimate": True,
                       "source": "Частный сектор: высота печных труб 1–2-этажных домов ≈ 6–10 м; сторона квадрата "
                                 "района, если не задан area_km2 в attrs"},
+    "stove_ef_g_per_gj": {"value": {"pm25": 398.0, "pm10": 404.0},
+                          "source": "EMEP/EEA air pollutant emission inventory guidebook 2019, 1.A.4 Small combustion, "
+                                    "Tier 1, residential solid fuel (coal): PM2.5 398 g/GJ, PM10 404 g/GJ"},
+    "coal_ncv_gj_t": {"value": 18.9, "source": "IPCC 2006 Guidelines Vol. 2 Table 1.2, sub-bituminous coal NCV 18.9 GJ/t"},
     "calm_ms": {"value": 1.0, "source": "Turner (1970): модель неприменима при ветре < 1 м/с, скорость ограничена снизу"},
 }
 
-SOURCE_KINDS = ("stack", "tets", "plant", "private_sector", "boiler", "area")
+SOURCE_KINDS = ("stack", "tets", "plant", "private_sector", "boiler", "boiler_house", "area")
 KIND_RU = {"tets": "ТЭЦ", "plant": "завод", "stack": "труба", "private_sector": "частный сектор (печи)",
-           "boiler": "котельная", "area": "площадной источник"}
+           "boiler": "котельная", "boiler_house": "котельная", "area": "площадной источник"}
 AREA_KINDS = {"private_sector", "area"}
 
 
@@ -130,7 +134,8 @@ def plume_rise(F: float, u: float, cls: str, ta_k: float) -> float:
 def _sources_cached(version: str, pollutant: str) -> tuple:
     rows = C.q("""SELECT id, kind, name, ST_X(geom) lon, ST_Y(geom) lat, attrs FROM core.objects
                   WHERE kind = ANY(%s) ORDER BY id""", (list(SOURCE_KINDS),))
-    return tuple(_parse_source(r, pollutant) for r in rows)
+    n_ps = sum(1 for r in rows if r["kind"] == "private_sector") or 1
+    return tuple(_parse_source(r, pollutant, n_ps) for r in rows)
 
 
 def _f(a: dict, *keys) -> float | None:
@@ -144,8 +149,13 @@ def _f(a: dict, *keys) -> float | None:
     return None
 
 
-def _parse_source(r: dict, pollutant: str) -> dict:
-    a = r.get("attrs") or {}
+def _parse_source(r: dict, pollutant: str, n_private: int = 1) -> dict:
+    a = dict(r.get("attrs") or {})
+    coal = _f(a, "coal_tpy_city")
+    if r["kind"] == "private_sector" and coal and pollutant in ("pm25", "pm10"):
+        # emission-factor method instead of ash mass (bottom ash mostly stays in the stove)
+        ef = PARAMS["stove_ef_g_per_gj"]["value"][pollutant]
+        a[f"{pollutant}_tpy"] = coal / n_private * PARAMS["coal_ncv_gj_t"]["value"] * ef / 1e6
     area = r["kind"] in AREA_KINDS
     sd, ad = PARAMS["stack_defaults"]["value"], PARAMS["area_defaults"]["value"]
     tpy = _f(a, f"{pollutant}_tpy", "pm_tpy" if pollutant in ("pm25", "pm10") else "_", "emission_tpy", "emissions_tpy")
@@ -176,7 +186,10 @@ def _parse_source(r: dict, pollutant: str) -> dict:
 
 
 def load_sources(pollutant: str = "pm25") -> list[dict]:
-    return [dict(s) for s in _sources_cached(C.data_version(), pollutant)]
+    """Sources with a known emission rate; if none has one, all sources (relative mode)."""
+    srcs = [dict(s) for s in _sources_cached(C.data_version(), pollutant)]
+    known = [s for s in srcs if s.get("tpy")]
+    return known or srcs
 
 
 # ───────────────────────────── core physics

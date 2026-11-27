@@ -156,6 +156,9 @@ def tri(rng, lo, mode, hi):
 def score_solutions(sols: list[dict], horizon_years: int = 15) -> None:
     """In-place: fill lenses, receipt score, recommended flag. Each sol has sol['_raw'] =
     {eco, health, people, benefit_year}."""
+    for s in sols:
+        s.setdefault("capex_kzt", float(round(sum(c["value_kzt"] for c in s["costs"]), -6)))
+
     def mx(k):
         return max((s["_raw"].get(k) or 0) for s in sols) or 1.0
     m_eco, m_h, m_p = mx("eco"), mx("health"), mx("people")
@@ -207,7 +210,7 @@ def finish_solution(s: dict, problem_slug: str, data_refs: list[dict], confidenc
         "data": data_refs + s["analogs"],
         "pattern": s.get("_pattern"),
         "problem": s.get("_problem"),
-        "solutions": [{"title": s["title"], "cost_kzt": s["capex_kzt"], "effect": s["effect_text"]}],
+        "solutions": [{"title": s["title"], "cost_kzt": s["capex_kzt"], "effect": s["effect_text"], "score": s.get("_score")}],
         "confidence": {"value": confidence, "method": "Capex — сумма статей по реальным аналогам (ссылки); эффект — модель "
                                                       "(см. before_after); неопределённость — Monte Carlo. " + LENS_RULE,
                        "limitations": limitations},
@@ -217,3 +220,37 @@ def finish_solution(s: dict, problem_slug: str, data_refs: list[dict], confidenc
     if not s["receipt"]["problem"]:
         del s["receipt"]["problem"]
     return s
+
+
+def mc_capex(s: dict, lo: float = 0.8, hi: float = 1.9) -> None:
+    """Monte Carlo of capex: every cost item × triangular(lo, 1, hi); right tail from the Almaty TETs-2 overrun
+    (98 → 388 bn ₸, ×3.9 over 4 years) softened to ×1.9. Result in bn ₸."""
+    items = [c["value_kzt"] for c in s["costs"]]
+
+    def f(rng):
+        return sum(v * tri(rng, lo, 1.0, hi) for v in items) / 1e9
+    s["monte_carlo"] = monte_carlo(f, "млрд ₸")
+
+
+def assemble(*, slug, title, domain, I, S, T, summary, location, zone, metrics, detected, data_refs, why, charts,
+             scene, sols, pattern, problem_text, causes, confidence, limitations, question) -> tuple[dict, list[dict]]:
+    sev, sev_txt = severity(I, S, T)
+    for s in sols:
+        if "monte_carlo" not in s:
+            mc_capex(s)
+    score_solutions(sols)
+    for s in sols:
+        finish_solution(s, slug, data_refs[:3], confidence, limitations)
+    receipt = {
+        "question": question, "data": data_refs, "pattern": pattern,
+        "problem": {"text": problem_text, "causes": causes},
+        "solutions": [{"title": s["title"], "cost_kzt": s["capex_kzt"], "effect": s["effect_text"], "score": s["_score"]} for s in sols],
+        "confidence": {"value": confidence, "method": detected.split(" | ")[-1] + ". " + SEVERITY_FORMULA, "limitations": limitations},
+    }
+    p = {"slug": slug, "title": title, "domain": domain, "severity": sev, "summary": summary, "location": location,
+         "zone": zone, "metrics": metrics[:3], "detected_by": f"{detected}. {SEVERITY_FORMULA}: {sev_txt}",
+         "sources": data_refs, "why": why, "charts": charts, "receipt": receipt,
+         "solutions": [card(s) for s in sols], "scene": scene}
+    if not zone:
+        p.pop("zone")
+    return clean(p), sols

@@ -149,6 +149,7 @@
    "attrs": {
     "emission_tpy": 2800,
     "pm_tpy": 2800,
+    "so2_tpy": 670,
     "area_km2": 4.0,
     "stack_height_m": 8,
     "houses_on_coal_city": 28000,
@@ -157,7 +158,7 @@
     "source_url": "https://kapital.kz/gosudarstvo/133600/v-ust-kamenogorske-chastnyye-doma-khotyat-podklyuchit-k-tsentral-nomu-otopleniyu.html",
     "ash_source_url": "https://www.inform.kz/ru/kak-budut-uluchshat-kachestvo-vozduha-vust-kamenogorske-706cfe",
     "is_estimate": true,
-    "method": "Городской итог официальный: ≈28 тыс. домов на угле, 240 тыс. т угля и >14 тыс. т золы в год. Разбивка по 5 массивам частной застройки — поровну (2 800 т), площадь 4 км² и высота печных труб 8 м — допущения; центр массива — по OSM."
+    "method": "Городской итог официальный: ≈28 тыс. домов на угле, 240 тыс. т угля и >14 тыс. т золы в год. SO2 ≈ 240 тыс. т угля × 0,7% серы × 2 = 3 360 т/год (содержание серы — допущение для экибастузского/каражыринского угля). Разбивка по 5 массивам частной застройки — поровну (2 800 т золы, 670 т SO2), площадь 4 км² и высота печных труб 8 м — допущения; центр массива — по OSM."
    }
   },
   {
@@ -169,6 +170,7 @@
    "attrs": {
     "emission_tpy": 2800,
     "pm_tpy": 2800,
+    "so2_tpy": 670,
     "area_km2": 4.0,
     "stack_height_m": 8,
     "houses_on_coal_city": 28000,
@@ -177,7 +179,7 @@
     "source_url": "https://kapital.kz/gosudarstvo/133600/v-ust-kamenogorske-chastnyye-doma-khotyat-podklyuchit-k-tsentral-nomu-otopleniyu.html",
     "ash_source_url": "https://www.inform.kz/ru/kak-budut-uluchshat-kachestvo-vozduha-vust-kamenogorske-706cfe",
     "is_estimate": true,
-    "method": "Городской итог официальный: ≈28 тыс. домов на угле, 240 тыс. т угля и >14 тыс. т золы в год. Разбивка по 5 массивам частной застройки — поровну (2 800 т), площадь 4 км² и высота печных труб 8 м — допущения; центр массива — по OSM."
+    "method": "Городской итог официальный: ≈28 тыс. домов на угле, 240 тыс. т угля и >14 тыс. т золы в год. SO2 ≈ 240 тыс. т угля × 0,7% серы × 2 = 3 360 т/год (содержание серы — допущение для экибастузского/каражыринского угля). Разбивка по 5 массивам частной застройки — поровну (2 800 т золы, 670 т SO2), площадь 4 км² и высота печных труб 8 м — допущения; центр массива — по OSM."
    }
   },
   {
@@ -189,6 +191,7 @@
    "attrs": {
     "emission_tpy": 2800,
     "pm_tpy": 2800,
+    "so2_tpy": 670,
     "area_km2": 4.0,
     "stack_height_m": 8,
     "houses_on_coal_city": 28000,
@@ -197,7 +200,7 @@
     "source_url": "https://kapital.kz/gosudarstvo/133600/v-ust-kamenogorske-chastnyye-doma-khotyat-podklyuchit-k-tsentral-nomu-otopleniyu.html",
     "ash_source_url": "https://www.inform.kz/ru/kak-budut-uluchshat-kachestvo-vozduha-vust-kamenogorske-706cfe",
     "is_estimate": true,
-    "method": "Городской итог официальный: ≈28 тыс. домов на угле, 240 тыс. т угля и >14 тыс. т золы в год. Разбивка по 5 массивам частной застройки — поровну (2 800 т), площадь 4 км² и высота печных труб 8 м — допущения; центр массива — по OSM."
+    "method": "Городской итог официальный: ≈28 тыс. домов на угле, 240 тыс. т угля и >14 тыс. т золы в год. SO2 ≈ 240 тыс. т угля × 0,7% серы × 2 = 3 360 т/год (содержание серы — допущение для экибастузского/каражыринского угля). Разбивка по 5 массивам частной застройки — поровну (2 800 т золы, 670 т SO2), площадь 4 км² и высота печных труб 8 м — допущения; центр массива — по OSM."
    }
   },
   {
@@ -209,6 +212,7 @@
    "attrs": {
     "emission_tpy": 2800,
     "pm_tpy": 2800,
+    "so2_tpy": 670,
     "area_km2": 4.0,
     "stack_height_m": 8,
     "houses_on_coal_city": 28000,
@@ -217,7 +221,7 @@
     "source_url": "https://kapital.kz/gosudarstvo/133600/v-ust-kamenogorske-chastnyye-doma-khotyat-podklyuchit-k-tsentral-nomu-otopleniyu.html",
     "ash_source_url": "https://www.inform.kz/ru/kak-budut-uluchshat-kachestvo-vozduha-vust-kamenogorske-706cfe",
     "is_estimate": true,
-    "method": "Городской итог официальный: ≈28 тыс. домов на угле, 240 тыс. т угля и >14 тыс. т золы в год. Разбивка по 5 массивам частной застройки — поровну (2 800 т), площадь 4 км² и высота печных труб 8 м — допущения; центр массива — по OSM."
+    "method": "Городской итог официальный: ≈28 тыс. домов на угле, 240 тыс. т угля и >14 тыс. т золы в год. SO2 ≈ 240 тыс. т угля × 0,7% серы × 2 = 3 360 т/год (содержание серы — допущение для экибастузского/каражыринского угля). Разбивка по 5 массивам частной застройки — поровну (2 800 т золы, 670 т SO2), площадь 4 км² и высота печных труб 8 м — допущения; центр массива — по OSM."
    }
   },
   {
@@ -229,6 +233,7 @@
    "attrs": {
     "emission_tpy": 2800,
     "pm_tpy": 2800,
+    "so2_tpy": 670,
     "area_km2": 4.0,
     "stack_height_m": 8,
     "houses_on_coal_city": 28000,
@@ -237,7 +242,7 @@
     "source_url": "https://kapital.kz/gosudarstvo/133600/v-ust-kamenogorske-chastnyye-doma-khotyat-podklyuchit-k-tsentral-nomu-otopleniyu.html",
     "ash_source_url": "https://www.inform.kz/ru/kak-budut-uluchshat-kachestvo-vozduha-vust-kamenogorske-706cfe",
     "is_estimate": true,
-    "method": "Городской итог официальный: ≈28 тыс. домов на угле, 240 тыс. т угля и >14 тыс. т золы в год. Разбивка по 5 массивам частной застройки — поровну (2 800 т), площадь 4 км² и высота печных труб 8 м — допущения; центр массива — по OSM."
+    "method": "Городской итог официальный: ≈28 тыс. домов на угле, 240 тыс. т угля и >14 тыс. т золы в год. SO2 ≈ 240 тыс. т угля × 0,7% серы × 2 = 3 360 т/год (содержание серы — допущение для экибастузского/каражыринского угля). Разбивка по 5 массивам частной застройки — поровну (2 800 т золы, 670 т SO2), площадь 4 км² и высота печных труб 8 м — допущения; центр массива — по OSM."
    }
   },
   {

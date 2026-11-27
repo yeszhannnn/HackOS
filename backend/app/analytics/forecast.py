@@ -9,9 +9,9 @@ then the AQG 15 µg/m³ (WHO Global Air Quality Guidelines 2021, Table 0.1) — 
 
 Model: logistic regression (statsmodels Logit, MLE; ridge-penalised GLM fallback on separation) on standardised
 daily weather features — inversion hours, mean wind, min temperature, humidity, 24-h pressure tendency —
-plus yesterday's PM2.5 (model A, day +1). Days +2/+3 use model B without the lag (yesterday is unknown).
+boundary-layer height (daily min, ERA5/GFS `blh`), plus yesterday's PM2.5 (model A, day +1). Days +2/+3 use model B without the lag (yesterday is unknown).
 Hourly risk: a second logistic model on hourly weather (inversion, wind, T2m, gradient, humidity, hour of day).
-Validation: chronological split (first 75 % of days train, last 25 % test — no shuffling, no leakage);
+Validation: chronological split (first 60 % of days train, last 40 % test — the test then holds a full heating season — no shuffling, no leakage);
 AUC (Mann–Whitney), precision/recall at the Youden-J threshold chosen on the TRAIN set, episode hit rate,
 Brier score, reliability (calibration) bins; compared with the persistence baseline "tomorrow = today".
 """
@@ -28,11 +28,11 @@ from scipy.stats import rankdata
 from app.analytics import common as C
 
 THRESHOLDS = [(35.0, "ПДК с.с. РК (35 мкг/м³)"), (25.0, "ВОЗ IT-4 (25 мкг/м³)"), (15.0, "ВОЗ AQG (15 мкг/м³)")]
-FEAT_A = ["inv_hours", "wind_mean", "temp_min", "humidity", "dp", "pm25_lag1"]
-FEAT_B = ["inv_hours", "wind_mean", "temp_min", "humidity", "dp"]
-FEAT_H = ["inversion", "wind_speed", "temp_2m", "grad", "humidity", "hsin", "hcos"]
+FEAT_A = ["inv_hours", "wind_mean", "temp_min", "humidity", "dp", "blh_min", "pm25_lag1"]
+FEAT_B = ["inv_hours", "wind_mean", "temp_min", "humidity", "dp", "blh_min"]
+FEAT_H = ["inversion", "wind_speed", "temp_2m", "grad", "humidity", "blh", "hsin", "hcos"]
 FEAT_RU = {"inv_hours": "часы инверсии", "wind_mean": "средний ветер", "temp_min": "мороз (мин. темп.)",
-           "humidity": "влажность", "dp": "изменение давления", "pm25_lag1": "смог вчера",
+           "humidity": "влажность", "blh_min": "высота слоя перемешивания (мин.)", "blh": "высота слоя перемешивания", "dp": "изменение давления", "pm25_lag1": "смог вчера",
            "inversion": "инверсия", "wind_speed": "ветер", "temp_2m": "температура", "grad": "сила инверсии",
            "hsin": "час суток (sin)", "hcos": "час суток (cos)"}
 
@@ -131,7 +131,7 @@ def _backtest(d: pd.DataFrame, feats: list[str], thr_pm: float) -> dict:
     dd = d.dropna(subset=feats + ["pm25"]).copy()
     y = (dd["pm25"] > thr_pm).values
     n = len(dd)
-    cut = int(n * 0.75)
+    cut = int(n * 0.6)  # test = last 40 % → contains a full heating season
     tr, te = dd.iloc[:cut], dd.iloc[cut:]
     ytr, yte = y[:cut], y[cut:]
     m = Logit(feats).fit(tr, ytr.astype(float))
@@ -159,11 +159,14 @@ def _backtest(d: pd.DataFrame, feats: list[str], thr_pm: float) -> dict:
 
 
 def _choose_threshold(d: pd.DataFrame) -> tuple[float, str]:
-    pm = d["pm25"].dropna()
-    for thr, lab in THRESHOLDS:
-        if len(pm) and (pm > thr).mean() >= 0.03:
-            return thr, lab
-    return THRESHOLDS[-1]
+    """ПДК с.с. 35 if ≥ 5 % of days exceed it; otherwise (CAMS ~40 km underestimates local smog) a *relative*
+    episode: the 90th percentile of daily means of the series (top-10 % worst days), never below WHO AQG 15."""
+    pm = d.dropna(subset=["inv_hours"])["pm25"].dropna()
+    thr, lab = THRESHOLDS[0]
+    if len(pm) and (pm > thr).mean() >= 0.05:
+        return thr, lab
+    p90 = float(np.percentile(pm, 90)) if len(pm) else 15.0
+    return max(15.0, round(p90, 1)), f"10 % самых грязных дней ряда CAMS (P90 = {p90:.1f} мкг/м³)"
 
 
 @functools.lru_cache(maxsize=2)
@@ -178,7 +181,7 @@ def _models_cached(version: str) -> dict | None:
     h["hsin"], h["hcos"] = np.sin(2 * np.pi * h["hour"] / 24), np.cos(2 * np.pi * h["hour"] / 24)
     hh = h.dropna(subset=FEAT_H + ["pm25"])
     yh = (hh["pm25"] > thr).values
-    cut = int(len(hh) * 0.75)
+    cut = int(len(hh) * 0.6)
     mh = Logit(FEAT_H).fit(hh.iloc[:cut], yh[:cut].astype(float))
     auc_h = auc(yh[cut:], mh.predict(hh.iloc[cut:]))
     mh_full = Logit(FEAT_H).fit(hh, yh.astype(float))
@@ -187,7 +190,7 @@ def _models_cached(version: str) -> dict | None:
 
 
 def _forecast_frame() -> pd.DataFrame:
-    rows = C.q("""SELECT ts, temp_2m, temp_850, wind_speed, wind_dir, pressure, humidity, precip, inversion
+    rows = C.q("""SELECT ts, temp_2m, temp_850, wind_speed, wind_dir, pressure, humidity, precip, blh, inversion
                   FROM core.weather_forecast
                   WHERE fetched_at = (SELECT max(fetched_at) FROM core.weather_forecast)
                     AND ts >= now() - interval '1 hour' ORDER BY ts LIMIT 96""")
@@ -270,7 +273,7 @@ def nmu_forecast() -> dict:
                           "калибровка", unit="%", x=[c["bin"] for c in cal],
                           series=[C.series("Предсказано", [round((c["pred"] or 0) * 100) for c in cal], "ai"),
                                   C.series("Случилось", [round((c["obs"] or 0) * 100) for c in cal], "data")],
-                          source="Бэктест: обучение на ранних 75 % дней, проверка на поздних 25 %"))
+                          source="Бэктест: обучение на ранних 60 % дней, проверка на поздних 40 %"))
     ors = M["A"]["model"].odds_ratios()
     charts.append(C.chart("bar", "Что сильнее всего влияет на смог",
                           subtitle="во сколько раз растут шансы смога при +1 стандартном отклонении фактора",
@@ -287,8 +290,8 @@ def nmu_forecast() -> dict:
             "pattern": {"text": "Смог бывает, когда инверсия держит дым, а ветра нет",
                         "stat": f"AUC {bt['auc']:.2f} на тесте ({bt['n_test']} дней)" if bt["auc"] else ""},
             "confidence": {"value": float(bt["auc"] or 0.5),
-                           "method": "Логистическая регрессия, хронологический бэктест 75/25, AUC",
-                           "limitations": ["PM2.5 — модель CAMS, не станция Казгидромета",
+                           "method": "Логистическая регрессия, хронологический бэктест 60/40, AUC",
+                           "limitations": ["PM2.5 — модель CAMS (≈40 км), занижает местный смог: порог относительный (P90 ряда)",
                                            "Прогноз погоды сам по себе неточен на 3-й день",
                                            "Модель не знает о выбросах заводов в конкретный день"]},
         },

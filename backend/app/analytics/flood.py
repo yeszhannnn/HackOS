@@ -35,7 +35,7 @@ BBOX = [82.40, 49.84, 82.86, 50.06]  # a bit wider than the map grid: river cont
 ZOOM = 12
 TILE_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 CACHE = Path(__file__).resolve().parents[2] / "data" / "snapshot" / "dem_oskemen.npz"
-DRAIN_KM2 = 2.0
+DRAIN_KM2 = 40.0  # HAND relative to the main rivers only (creeks would flood whole ravines)
 MAIN_KM2 = 40.0
 
 PARAMS = {
@@ -249,6 +249,13 @@ def _buildings_in(mask: np.ndarray, m: dict) -> tuple[int | None, float | None, 
     return int(hit.sum()), residents, len(b)
 
 
+@functools.lru_cache(maxsize=1)
+def _area_curve() -> tuple[list, list]:
+    m = model()
+    levels = [0.5, 1, 1.5, 2, 3, 4, 5, 6]
+    return levels, [float(flood_mask(l).sum() * m["cell_km2"]) for l in levels]
+
+
 @functools.lru_cache(maxsize=32)
 def _inundation_cached(level_dm: int, version: str) -> dict:
     level = level_dm / 10
@@ -259,8 +266,7 @@ def _inundation_cached(level_dm: int, version: str) -> dict:
     mask = flood_mask(level)
     area = float(mask.sum() * m["cell_km2"])
     nb, res, ntot = _buildings_in(mask, m)
-    levels = [0.5, 1, 1.5, 2, 3, 4, 5, 6]
-    areas = [float(flood_mask(l).sum() * m["cell_km2"]) for l in levels]
+    levels, areas = _area_curve()
     charts = [C.chart("area", "Сколько земли уйдёт под воду", subtitle="площадь затопления при подъёме воды",
                       unit="км²", x=[f"+{l:g} м" for l in levels], series=[C.series("Площадь", areas, "data")],
                       source="Рельеф AWS Terrarium, метод HAND")]
@@ -322,7 +328,7 @@ def _flood_risk_cached(version: str) -> dict:
         mu, beta = _gumbel(am.values.astype(float))
         T = [2, 5, 10, 25, 50, 100]
         qT = {t: mu - beta * math.log(-math.log(1 - 1 / t)) for t in T}
-        this_year = int(g["day"].dt.year.max())
+        this_year = int(obs["day"].dt.year.max())
         cur = g[g["day"].dt.year == this_year]
         peak = float(cur["discharge"].max())
         F = math.exp(-math.exp(-(peak - mu) / beta))
@@ -349,6 +355,23 @@ def flood_risk() -> dict:
 
 
 # ───────────────────────────── siting helper (used by scenarios)
+@functools.lru_cache(maxsize=1)
+def _built_mask(version: str) -> np.ndarray | None:
+    m = model()
+    rows = C.q("SELECT ST_X(ST_Centroid(geom)) lon, ST_Y(ST_Centroid(geom)) lat FROM core.buildings")
+    if m is None or not rows:
+        return None
+    from scipy import ndimage
+    lons, lats = m["lons"], m["lats"]
+    bb = np.zeros(m["dem"].shape, bool)
+    bl = np.array([[r["lon"], r["lat"]] for r in rows])
+    ci = np.round((bl[:, 0] - lons[0]) / (lons[1] - lons[0])).astype(int)
+    ri = np.round((bl[:, 1] - lats[0]) / (lats[1] - lats[0])).astype(int)
+    v = (ci >= 0) & (ci < len(lons)) & (ri >= 0) & (ri < len(lats))
+    bb[ri[v], ci[v]] = True
+    return ndimage.binary_dilation(bb, iterations=5)
+
+
 def candidate_sites(k: int, avoid: list[tuple[float, float]] | None = None, min_sep_km: float = 1.5,
                     r_min_km: float = 2.5, r_max_km: float = 9.0) -> list[dict]:
     """Flat, non-floodable land on the city edge, far from emission sources and existing buildings.
@@ -368,15 +391,10 @@ def candidate_sites(k: int, avoid: list[tuple[float, float]] | None = None, min_
     ok = (m["hand"] > 6) & (ndimage.uniform_filter(slope, 5) < 0.05) & (dist > r_min_km) & (dist < r_max_km)
     for lon, lat in avoid or []:
         ok &= np.hypot((LON - lon) * kx, (LAT - lat) * 110.54) > 2.0
-    b = C.q("SELECT ST_X(ST_Centroid(geom)) lon, ST_Y(ST_Centroid(geom)) lat FROM core.buildings")
+    bmask = _built_mask(C.data_version())
+    b = bmask is not None
     if b:
-        bb = np.zeros_like(ok)
-        bl = np.array([[r["lon"], r["lat"]] for r in b])
-        ci = np.round((bl[:, 0] - lons[0]) / (lons[1] - lons[0])).astype(int)
-        ri = np.round((bl[:, 1] - lats[0]) / (lats[1] - lats[0])).astype(int)
-        v = (ci >= 0) & (ci < len(lons)) & (ri >= 0) & (ri < len(lats))
-        bb[ri[v], ci[v]] = True
-        ok &= ~ndimage.binary_dilation(bb, iterations=5)
+        ok &= ~bmask
     ok = ndimage.binary_erosion(ok, iterations=3)  # need a ~300 m wide plot
     cand = np.argwhere(ok)
     if len(cand) == 0:

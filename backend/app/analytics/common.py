@@ -84,7 +84,7 @@ def data_version() -> str:
 def _hourly_cached(version: str) -> pd.DataFrame:
     air = pd.DataFrame(q("""SELECT ts, avg(pm25) pm25, avg(pm10) pm10, avg(so2) so2, avg(no2) no2, avg(co) co, avg(o3) o3
                             FROM core.air_hourly GROUP BY ts ORDER BY ts"""))
-    wx = pd.DataFrame(q("""SELECT ts, temp_2m, temp_850, wind_speed, wind_dir, pressure, humidity, precip, inversion
+    wx = pd.DataFrame(q("""SELECT ts, temp_2m, temp_850, wind_speed, wind_dir, pressure, humidity, precip, blh, inversion
                            FROM core.weather_hourly ORDER BY ts"""))
     return prepare_hourly(air, wx)
 
@@ -92,7 +92,9 @@ def _hourly_cached(version: str) -> pd.DataFrame:
 def prepare_hourly(air: pd.DataFrame, wx: pd.DataFrame) -> pd.DataFrame:
     """Outer-join air + weather on UTC hour and add derived columns (local hour/month, gradient, inversion)."""
     cols_air = ["pm25", "pm10", "so2", "no2", "co", "o3"]
-    cols_wx = ["temp_2m", "temp_850", "wind_speed", "wind_dir", "pressure", "humidity", "precip", "inversion"]
+    cols_wx = ["temp_2m", "temp_850", "wind_speed", "wind_dir", "pressure", "humidity", "precip", "blh", "inversion"]
+    if "blh" not in wx.columns and not wx.empty:
+        wx = wx.assign(blh=np.nan)
     if air.empty:
         air = pd.DataFrame(columns=["ts", *cols_air])
     if wx.empty:
@@ -119,8 +121,17 @@ def hourly_frame() -> pd.DataFrame:
     return _hourly_cached(data_version())
 
 
+@functools.lru_cache(maxsize=2)
+def _daily_cached(version: str) -> pd.DataFrame:
+    return _daily(hourly_frame())
+
+
 def daily_frame(h: pd.DataFrame | None = None) -> pd.DataFrame:
-    h = hourly_frame() if h is None else h
+    """Daily aggregates (local dates). Without an argument: cached for the loaded data (do not mutate)."""
+    return _daily_cached(data_version()) if h is None else _daily(h)
+
+
+def _daily(h: pd.DataFrame) -> pd.DataFrame:
     if h.empty:
         return pd.DataFrame()
     g = h.groupby("date")
@@ -128,8 +139,8 @@ def daily_frame(h: pd.DataFrame | None = None) -> pd.DataFrame:
         "pm25": g["pm25"].mean(), "pm25_n": g["pm25"].count(), "so2": g["so2"].mean(), "no2": g["no2"].mean(),
         "co": g["co"].mean(), "inv_hours": g["inversion"].sum(min_count=1), "wind_mean": g["wind_speed"].mean(),
         "temp_min": g["temp_2m"].min(), "temp_mean": g["temp_2m"].mean(), "humidity": g["humidity"].mean(),
-        "pressure": g["pressure"].mean(), "grad_max": g["grad"].max(), "wx_n": g["temp_2m"].count(),
-        "calm_hours": g["wind_speed"].apply(lambda s: float((s < 1.5).sum()) if s.notna().any() else np.nan),
+        "pressure": g["pressure"].mean(), "blh_min": g["blh"].min(), "blh_mean": g["blh"].mean(), "grad_max": g["grad"].max(), "wx_n": g["temp_2m"].count(),
+        "calm_hours": (h["wind_speed"] < 1.5).where(h["wind_speed"].notna()).groupby(h["date"]).sum(min_count=1),
     })
     d.index = pd.to_datetime(d.index)
     d["month"] = d.index.month
