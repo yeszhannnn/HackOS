@@ -235,6 +235,8 @@ def mc_capex(s: dict, lo: float = 0.8, hi: float = 1.9) -> None:
 def assemble(*, slug, title, domain, I, S, T, summary, location, zone, metrics, detected, data_refs, why, charts,
              scene, sols, pattern, problem_text, causes, confidence, limitations, question) -> tuple[dict, list[dict]]:
     sev, sev_txt = severity(I, S, T)
+    limitations = list(limitations) + ["Где нет физической модели, эффект для линз «экология/здоровье» задан экспертной шкалой 0..1 "
+                                       "(указано в эффекте решения); стоимость — только из реальных аналогов"]
     for s in sols:
         if "monte_carlo" not in s:
             mc_capex(s)

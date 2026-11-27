@@ -38,6 +38,12 @@ def main() -> None:
         print(f"{k:28} {v}")
         total += v or 0
     print("TOTAL rows loaded:", total)
+    # INSIGHTS (additive): registry, cost analogs, regional stats 2024, problems/solutions from snapshot JSON
+    try:
+        from app.insights.build import load_snapshot as load_insights
+        load_insights()
+    except Exception as e:  # noqa: BLE001
+        print("insights snapshot not loaded:", type(e).__name__, e)
 
 
 if __name__ == "__main__":

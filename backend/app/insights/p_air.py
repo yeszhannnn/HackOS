@@ -19,8 +19,6 @@ U = {
     "kazzinc": "https://www.inform.kz/ru/kazcink-sokratit-vybrosy-dioksida-sery-na-20-k-2024-godu_a4010627",
     "private": "https://kapital.kz/gosudarstvo/133600/v-ust-kamenogorske-chastnyye-doma-khotyat-podklyuchit-k-tsentral-nomu-otopleniyu.html",
     "ash": "https://www.inform.kz/ru/kak-budut-uluchshat-kachestvo-vozduha-vust-kamenogorske-706cfe",
-    "rd": "https://docs.cntd.ru/document/1200036406",
-    "schools": "https://tengrinews.kz/kazakhstan_news/",
 }
 MONTHS = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"]
 

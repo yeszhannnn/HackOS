@@ -156,7 +156,7 @@ export function configureViewer(viewer: Viewer) {
   viewer.useBrowserRecommendedResolution = false
   viewer.resolutionScale = Math.min(dpr, 1.5) / dpr // render at most 1.5× CSS pixels
 
-  atmosStage = scene.postProcessStages.add(
+  atmosStage = <PostProcessStage>scene.postProcessStages.add(
     new PostProcessStage({
       name: 'qala_atmos',
       fragmentShader: ATMOS_GLSL,
@@ -172,7 +172,7 @@ export function configureViewer(viewer: Viewer) {
     }),
   )
   atmosStage.enabled = false
-  gradeStage = scene.postProcessStages.add(
+  gradeStage = <PostProcessStage>scene.postProcessStages.add(
     new PostProcessStage({
       name: 'qala_grade',
       fragmentShader: GRADE_GLSL,
