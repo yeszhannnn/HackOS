@@ -124,7 +124,7 @@ export const SCENE = {
   /** globe before imagery loads */
   globe: '#DDE3DF',
   /** caps over the imagery-less poles: matched to the surrounding satellite tiles (arctic sea / antarctic ice) */
-  poleNorth: '#1A5666',
+  poleNorth: '#164B5B',
   poleSouth: '#E6ECEF',
   /** architectural "clay" model: warm paper, cool paper, quiet industrial */
   clay: '#F1EFEA',
