@@ -76,8 +76,8 @@ export function zoneFillMaterial(color: Color) {
           float hatch = smoothstep(0.35, 0.5, abs(fract((st.s + st.t) * 40.0 - time * 0.4) - 0.5) * 2.0);
           float breathe = 0.75 + 0.25 * sin(time * 2.4);
           m.diffuse = color.rgb;
-          m.emission = color.rgb * 0.4;
-          m.alpha = color.a * fade * (0.22 + 0.12 * hatch) * breathe;
+          m.emission = color.rgb * 0.25;
+          m.alpha = color.a * fade * (0.09 + 0.07 * hatch) * breathe;
           return m;
         }`,
     },

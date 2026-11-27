@@ -3,7 +3,10 @@ import {
   Cartesian2,
   Cartesian3,
   Color,
+  CornerType,
+  CorridorGeometry,
   EllipseGeometry,
+  EllipsoidSurfaceAppearance,
   GeometryInstance,
   ImageryLayer,
   MaterialAppearance,
@@ -22,7 +25,7 @@ import {
 import type { LonLat } from '@/types/contracts'
 import { api } from '@/lib/api'
 import { core } from '../core'
-import { EMITTERS, OSKEMEN, RIVERS, bufferLine, densify, distToPolyline, easeOutCubic, enu, pointInPolygon } from '../geo'
+import { EMITTERS, OSKEMEN, RIVERS, densify, distToPolyline, easeOutCubic, enu, pointInPolygon } from '../geo'
 import { groundHeight, minGround } from '../ground'
 import { sprites } from '../icons'
 import { shimmerMaterial, waterMaterial } from '../materials'
@@ -160,7 +163,7 @@ export async function setPlume(a: { enabled: boolean; wind_dir_deg?: number; win
 function smoke(scale: number) {
   plume.scale = scale
   if (plume.smoke) {
-    plume.smoke.emissionRate = 70 * scale * EMITTERS.length
+    plume.smoke.emissionRate = 36 * scale * EMITTERS.length
     return
   }
   const tops = EMITTERS.map((e) => Cartesian3.fromDegrees(e.lon, e.lat, groundHeight(e.lon, e.lat) + e.stackH))
@@ -169,8 +172,8 @@ function smoke(scale: number) {
   const ps = new ParticleSystem({
     modelMatrix: Matrix4.fromTranslation(tops[0]),
     emitter: new SphereEmitter(4),
-    emissionRate: 70 * scale * EMITTERS.length,
-    lifetime: 16,
+    emissionRate: 36 * scale * EMITTERS.length,
+    lifetime: 14,
     image: sprites.smoke,
     sizeInMeters: true,
     imageSize: new Cartesian2(55, 55),
@@ -297,32 +300,51 @@ export async function setFlood(level: number) {
   const poly = resp?.polygon
   if (poly && poly.length) {
     const rs = (typeof poly[0][0] === 'number' ? [poly as LonLat[]] : (poly as LonLat[][])).filter((r) => r.length >= 4 && ringArea(r) > 20000)
-    rings = rs
+    // use the API polygon only if it is a real flood extent (not degenerate rings)
+    rings = rs.reduce((a, r) => a + ringArea(r), 0) > 1e6 ? rs : []
   }
   const fromApi = rings.length > 0
   const half = 140 + level * 210
-  if (!fromApi) rings = [bufferLine(densify(RIVERS.irtysh, 300), half), bufferLine(densify(RIVERS.ulba, 300), half * 0.7)]
-  const waterH = (lon: number, lat: number) => {
-    // water surface follows the river slope: level above the nearest river ground
-    const near = groundHeight(lon, lat)
-    return Math.max(riverBase, Math.min(near, riverBase + 6)) + level
-  }
+  const waterH = (lon: number, lat: number) => Math.max(riverBase, Math.min(groundHeight(lon, lat), riverBase + 6)) + level
   const mat = waterMaterial()
   const stopMat = core.animate(mat)
   const up = core.cityUp
-  const instances = rings.map(
-    (r) =>
-      new GeometryInstance({
-        geometry: new PolygonGeometry({
-          polygonHierarchy: new PolygonHierarchy(r.map((p) => Cartesian3.fromDegrees(p[0], p[1], fromApi ? riverBase + level : waterH(p[0], p[1])))),
-          perPositionHeight: true,
-          vertexFormat: VertexFormat.POSITION_NORMAL_AND_ST,
+  const instances: GeometryInstance[] = []
+  if (fromApi) {
+    for (const r of rings)
+      instances.push(
+        new GeometryInstance({
+          geometry: new PolygonGeometry({
+            polygonHierarchy: new PolygonHierarchy(Cartesian3.fromDegreesArray(r.flat())),
+            height: riverBase + level,
+            vertexFormat: EllipsoidSurfaceAppearance.VERTEX_FORMAT,
+          }),
         }),
-      }),
-  )
+      )
+  } else {
+    // river corridors in short chunks, each at its own water height (follows the river slope)
+    for (const [line, w] of [[RIVERS.irtysh, half], [RIVERS.ulba, half * 0.7]] as const) {
+      const pts = densify(line as LonLat[], 250)
+      for (let i = 0; i < pts.length - 1; i += 6) {
+        const seg = pts.slice(i, Math.min(pts.length, i + 7))
+        const mid = seg[Math.floor(seg.length / 2)]
+        instances.push(
+          new GeometryInstance({
+            geometry: new CorridorGeometry({
+              positions: Cartesian3.fromDegreesArray(seg.flat()),
+              width: w * 2,
+              height: waterH(mid[0], mid[1]),
+              cornerType: CornerType.ROUNDED,
+              vertexFormat: EllipsoidSurfaceAppearance.VERTEX_FORMAT,
+            }),
+          }),
+        )
+      }
+    }
+  }
   const prim = new Primitive({
     geometryInstances: instances,
-    appearance: new MaterialAppearance({ material: mat, translucent: true }),
+    appearance: new EllipsoidSurfaceAppearance({ material: mat, aboveGround: true }),
     asynchronous: false,
   })
   prim.modelMatrix = Matrix4.fromTranslation(Cartesian3.multiplyByScalar(up, -level - 2, new Cartesian3()))

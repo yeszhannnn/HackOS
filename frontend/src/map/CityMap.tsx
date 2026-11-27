@@ -6,8 +6,9 @@ import { useApp, dispatchScene } from '@/store/app'
 import { core } from './core'
 import { baseImagery, configureViewer, applyKeyedProviders, initialTerrain, googleTileset } from './setup'
 import { SHOTS } from './geo'
+import { groundHeight } from './ground'
 import { markUserInput, startSpin, flyTo } from './camera'
-import { loadBuildings, growBuildings, setBuildingsVisible } from './layers/buildings'
+import { loadBuildings, growBuildings, setBuildingsVisible, buildings } from './layers/buildings'
 import { setMarkers, setHover, setSelected, setMarkersVisible } from './layers/markers'
 import { showRegions } from './layers/regions'
 import { startExecutor, setTimeOfDay, updateNight, clearScenario } from './executor'
@@ -49,7 +50,7 @@ function boot(viewer: CViewer) {
     core.request()
   }
   const applyScreen = (screen: string) => {
-    viewer.useDefaultRenderLoop = screen === 'city' || screen === 'intro'
+    viewer.useDefaultRenderLoop = screen === 'city'
     if (viewer.useDefaultRenderLoop) core.request()
   }
   applyScreen(useApp.getState().screen)
@@ -112,7 +113,7 @@ function boot(viewer: CViewer) {
     w.__qala = Object.assign((w.__qala as object) ?? {}, {
       dispatch: dispatchScene,
       viewer,
-      map: { flyTo, setTimeOfDay, clearScenario, setSplit, growBuildings },
+      map: { flyTo, setTimeOfDay, clearScenario, setSplit, growBuildings, groundHeight, buildings },
     })
   }
   return () => cleanups.forEach((f) => f())

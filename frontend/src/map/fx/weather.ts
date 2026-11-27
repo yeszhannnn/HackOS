@@ -41,7 +41,7 @@ function addSystem(ps: ParticleSystem) {
 }
 
 function precipitation(kind: 'rain' | 'snow', intensity: number) {
-  const radius = 2600
+  const radius = 1800
   const g = new Cartesian3()
   const isRain = kind === 'rain'
   const size = isRain ? new Cartesian2(3, 34) : new Cartesian2(7, 7)
@@ -49,8 +49,8 @@ function precipitation(kind: 'rain' | 'snow', intensity: number) {
     new ParticleSystem({
       modelMatrix: Matrix4.fromTranslation(core.scene.camera.positionWC),
       emitter: new SphereEmitter(radius),
-      emissionRate: (isRain ? 9000 : 4500) * (0.3 + 0.7 * intensity),
-      lifetime: isRain ? 3 : 10,
+      emissionRate: (isRain ? 3500 : 1200) * (0.3 + 0.7 * intensity),
+      lifetime: isRain ? 1.6 : 8,
       minimumSpeed: -1,
       maximumSpeed: 0,
       image: isRain ? sprites.rain : sprites.snow,
@@ -197,7 +197,7 @@ function tornado(intensity: number) {
         local.y = Math.sin(st[0]) * r
         local.z = y
         Matrix4.multiplyByPoint(frame, local, p.position)
-        p.velocity = Cartesian3.ZERO
+        p.velocity = Cartesian3.clone(Cartesian3.ZERO, new Cartesian3())
         if (y > H) p.life = 0
       },
     }),

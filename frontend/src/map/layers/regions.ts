@@ -103,13 +103,16 @@ async function load() {
   await core.viewer.dataSources.add(ds)
 }
 
+let want = false
 export async function showRegions(v: boolean) {
+  want = v
   if (!ds) {
     if (!v) return
     loading ??= load()
     await loading
-    if (!ds) return
+    if (!ds || !want) return
   }
+  if (v !== want) return
   const d = ds
   if (v) {
     d.show = true
