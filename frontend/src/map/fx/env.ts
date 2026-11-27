@@ -232,8 +232,8 @@ export function setInversion(enabled: boolean, height = 250) {
     geometryInstances: new GeometryInstance({
       geometry: new EllipseGeometry({
         center: Cartesian3.fromDegrees(OSKEMEN.lon + 0.01, OSKEMEN.lat - 0.005),
-        semiMajorAxis: 11000,
-        semiMinorAxis: 8000,
+        semiMajorAxis: 8500,
+        semiMinorAxis: 6000,
         rotation: 0.6,
         height: g + height,
         vertexFormat: VertexFormat.POSITION_NORMAL_AND_ST,

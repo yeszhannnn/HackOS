@@ -94,7 +94,7 @@ export function setMarkers(problems: ProblemCard[]) {
       pixelOffset: new Cartesian2(0, 44),
       verticalOrigin: VerticalOrigin.TOP,
       disableDepthTestDistance: Number.POSITIVE_INFINITY,
-      distanceDisplayCondition: new DistanceDisplayCondition(0, 30000),
+      distanceDisplayCondition: new DistanceDisplayCondition(0, 7500),
       scaleByDistance: new NearFarScalar(2000, 1, 30000, 0.75),
       id: { kind: 'problem', slug: p.slug },
     })

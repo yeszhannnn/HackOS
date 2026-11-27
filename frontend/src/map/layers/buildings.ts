@@ -110,7 +110,7 @@ void main() {
   float night = ${u.night};
   float diff = max(dot(n, czm_lightDirectionEC), 0.0);
   float sky = 0.5 + 0.5 * dot(n, upEC);
-  vec3 amb = mix(vec3(0.16, 0.22, 0.26), vec3(0.05, 0.08, 0.11), night);
+  vec3 amb = mix(vec3(0.16, 0.22, 0.26), vec3(0.09, 0.13, 0.17), night);
   vec3 sun = mix(vec3(1.0, 0.93, 0.82), vec3(0.15, 0.2, 0.3), night);
   vec3 lit = base * (amb * (0.6 + 0.6 * sky) + sun * diff * 0.95);
   // ambient occlusion toward the ground

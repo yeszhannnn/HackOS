@@ -4,13 +4,11 @@ import {
   Color,
   EllipseGeometry,
   GeometryInstance,
-  GroundPolylineGeometry,
-  GroundPolylinePrimitive,
   GroundPrimitive,
   MaterialAppearance,
   PolygonGeometry,
   PolygonHierarchy,
-  PolylineMaterialAppearance,
+  PolylineCollection,
 } from 'cesium'
 import type { LonLat, RouteKind, Tone } from '@/types/contracts'
 import { useApp } from '@/store/app'
@@ -35,17 +33,13 @@ const ROUTE_STYLE: Record<RouteKind, { c1: string; c2?: string; w: number; tone:
 }
 
 function groundLine(coords: LonLat[], width: number, c1: Color, c2: Color, opts: { dash?: number; speed?: number } = {}) {
-  const pts = densify(coords, 120)
+  const pts = densify(coords, 60)
   const mat = flowLineMaterial(c1, c2, { dash: opts.dash ?? Math.max(3, lineLength(coords) / 160), speed: opts.speed })
-  const prim = new GroundPolylinePrimitive({
-    geometryInstances: new GeometryInstance({
-      geometry: new GroundPolylineGeometry({ positions: pts.map((p) => Cartesian3.fromDegrees(p[0], p[1])), width }),
-    }),
-    appearance: new PolylineMaterialAppearance({ material: mat, translucent: true }),
-  })
-  core.scene.groundPrimitives.add(prim)
+  const prim = new PolylineCollection()
+  prim.add({ positions: pts.map((p) => Cartesian3.fromDegrees(p[0], p[1], groundHeight(p[0], p[1]) + 12)), width, material: mat })
+  core.scene.primitives.add(prim)
   const stop = core.animate(mat)
-  return { prim, mat, dispose: () => (stop(), core.scene.groundPrimitives.remove(prim)) }
+  return { prim, mat, dispose: () => (stop(), core.scene.primitives.remove(prim)) }
 }
 
 export function route(a: { kind: RouteKind; coords: LonLat[]; label?: string; id?: string }) {

@@ -98,11 +98,11 @@ export function shimmerMaterial(c1: Color, c2: Color) {
           float n1 = qnoise(vec3(st * 6.0, time * 0.12)) * 0.5 + 0.5;
           float n2 = qnoise(vec3(st * 22.0 + 3.1, time * 0.35)) * 0.5 + 0.5;
           float bands = 0.5 + 0.5 * sin((st.s * 30.0 + n1 * 6.0) - time * 1.2);
-          float body = (0.14 + 0.3 * n1 * n2 + 0.08 * bands) * (1.0 - smoothstep(0.75, 1.0, d));
-          float rim = smoothstep(0.08, 0.0, abs(d - 0.93)) * 0.9;
+          float body = (0.08 + 0.22 * n1 * n2 + 0.06 * bands) * (1.0 - smoothstep(0.75, 1.0, d));
+          float rim = smoothstep(0.05, 0.0, abs(d - 0.93)) * 0.45;
           vec3 c = mix(color.rgb, color2.rgb, n1);
           m.diffuse = c;
-          m.emission = c * (0.6 + rim * 1.5 + n2 * 0.4);
+          m.emission = c * (0.35 + rim * 0.8 + n2 * 0.25);
           m.alpha = clamp((body + rim) * fade, 0.0, 1.0);
           return m;
         }`,
