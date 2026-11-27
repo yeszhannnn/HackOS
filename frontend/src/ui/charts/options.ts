@@ -49,6 +49,20 @@ export function hasData(spec: ChartSpec): boolean {
 
 const fmtAxis = (v: number) => fmtNum(v, 1)
 
+/** wrap a label on word boundaries (never mid-word), at most 3 lines */
+function wrapWords(text: string, max: number): string {
+  const lines: string[] = []
+  let cur = ''
+  for (const w of String(text).split(/\s+/)) {
+    if (cur && (cur + ' ' + w).length > max) {
+      lines.push(cur)
+      cur = w
+    } else cur = cur ? `${cur} ${w}` : w
+  }
+  if (cur) lines.push(cur)
+  return lines.length > 3 ? [...lines.slice(0, 2), lines.slice(2).join(' ')].join('\n') : lines.join('\n')
+}
+
 function tooltip(ctx: BuildCtx, extra: Opt = {}): Opt {
   return {
     trigger: 'axis',
@@ -272,7 +286,7 @@ function waterfall(spec: ChartSpec, ctx: BuildCtx): Opt {
       },
     }),
     grid: { ...grid(ctx, false), top: ctx.compact ? 14 : 24 },
-    xAxis: catAxis(ctx, cats, { axisLabel: axisLabel(ctx, { interval: 0, width: 84, overflow: 'break', lineHeight: 15, hideOverlap: false }) }),
+    xAxis: catAxis(ctx, cats, { axisLabel: axisLabel(ctx, { interval: 0, lineHeight: 15, hideOverlap: false, formatter: (v: string) => wrapWords(v, ctx.compact ? 10 : 13) }) }),
     yAxis: valAxis(ctx, spec),
     series: [
       { name: '_base', type: 'bar', stack: 'w', data: baseS, itemStyle: { color: 'transparent' }, emphasis: { disabled: true }, tooltip: { show: false } },
