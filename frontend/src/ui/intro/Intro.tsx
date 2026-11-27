@@ -1,213 +1,138 @@
-/** Owner: UI. INTRO — the 10-second hook. Full-screen living background (the only WebGL besides Cesium). */
-import { useRef } from 'react'
+/** Owner: UI. INTRO — calm, centred on paper. Static numbers from /api/overview, one insight, two actions, the pipeline. */
 import { motion } from 'motion/react'
-import { ArrowRight, Database, Lightbulb, Play, Sparkles } from 'lucide-react'
-import Galaxy from '@/components/reactbits/Galaxy'
-import Noise from '@/components/reactbits/Noise'
-import GradientText from '@/components/reactbits/GradientText'
-import StarBorder from '@/components/reactbits/StarBorder'
-import CountUp from '@/components/reactbits/CountUp'
-import { AnimatedBeam } from '@/components/magicui/animated-beam'
+import { ArrowRight, Database, Lightbulb, Play, Radar } from 'lucide-react'
 import { useApp } from '@/store/app'
 import { useOverview } from '../data'
 import { useT } from '../i18n'
-import { Btn, Skeleton, ToneDot } from '../primitives'
+import { Btn, Skeleton } from '../primitives'
 import { numParts, plural } from '../format'
 import { openCity } from '../flow'
 import { startAutopilot } from '../autopilot'
+import { STROKE } from '../tokens'
+import { EASE_OUT } from '../shell/layout'
 
-const ease = [0.16, 1, 0.3, 1] as const
+/** entrance: fade + 8px rise, 40 ms stagger */
+const rise = (i: number) => ({
+  initial: { opacity: 0, y: 8 },
+  animate: { opacity: 1, y: 0 },
+  transition: { delay: 0.08 + Math.min(i, 6) * 0.04, duration: 0.18, ease: EASE_OUT },
+})
+
+const fmt = (v: number) => {
+  const p = numParts(v)
+  return `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: p.decimals }).format(p.value)}${p.suffix}`
+}
+
+/** the overview headline repeats the stat cards ("Собрано N строк из M источников; …") — keep only the finding */
+function insight(h: string) {
+  const parts = h.split(/;\s*/)
+  const rest = /^(Собрано|Жиналды)/i.test(parts[0]) && parts.length > 1 ? parts.slice(1).join('; ') : h
+  return rest.charAt(0).toUpperCase() + rest.slice(1)
+}
 
 export default function Intro() {
   const t = useT()
   const lang = useApp((s) => s.lang)
   const ov = useOverview()
+  const kk = lang === 'kk'
 
   return (
     <motion.section
       key="intro"
-      className="absolute inset-0 z-30 overflow-hidden bg-ink-950"
+      className="scroll-thin absolute inset-0 z-30 overflow-y-auto bg-paper"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, scale: 1.08, filter: 'blur(14px)', transition: { duration: 1.1, ease } }}
+      exit={{ opacity: 0, transition: { duration: 0.26, ease: EASE_OUT } }}
     >
-      {/* living background: CSS aurora blobs + Galaxy stars (one WebGL) + film grain (2D) */}
-      <div aria-hidden className="qala-aurora absolute inset-0" />
-      <div className="absolute inset-0">
-      <Galaxy
-        transparent
-        density={0.9}
-        starSpeed={0.35}
-        speed={0.6}
-        glowIntensity={0.35}
-        saturation={0.6}
-        hueShift={160}
-        twinkleIntensity={0.5}
-        rotationSpeed={0.04}
-        mouseRepulsion
-        repulsionStrength={1.5}
-        starColors={['#9bf8d9', '#8ee3fb', '#c6bcff', '#ffffff']}
-        dpr={1}
-      />
-      </div>
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,rgba(3,7,10,.85)_85%)]" />
-      <Noise opacity={0.05} fps={12} blendMode="overlay" className="pointer-events-none absolute inset-0" />
-
-      <div className="relative z-10 mx-auto flex h-full max-w-[1180px] flex-col items-center justify-center px-6 text-center">
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1, duration: 0.8, ease }}
-          className="glass mb-7 inline-flex items-center gap-2.5 rounded-full px-4 py-2 text-[14px] text-ink-200"
-        >
-          <ToneDot tone="success" pulse />
-          Decision Intelligence · {t('oskemen')}, Казахстан
+      <div className="mx-auto flex min-h-full max-w-[880px] flex-col items-center justify-center px-6 py-12 text-center">
+        <motion.div {...rise(0)} className="inline-flex h-9 items-center gap-2 rounded-full border border-line bg-card px-4 text-label text-ink-70 shadow-1">
+          <span className="size-2 rounded-full bg-green" />
+          Decision Intelligence · {t('oskemen')}, {kk ? 'Қазақстан' : 'Казахстан'}
         </motion.div>
 
-        <motion.h1
-          initial={{ opacity: 0, y: 24, filter: 'blur(16px)' }}
-          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-          transition={{ delay: 0.2, duration: 1.2, ease }}
-          className="font-display text-[clamp(64px,10vw,148px)] font-semibold leading-[0.95] tracking-[-0.03em]"
-        >
-          <GradientText
-            colors={['#9bf8d9', '#3cc8f0', '#9b8cff', '#5cf2c2', '#9bf8d9']}
-            animationSpeed={6}
-            variant="flow"
-            glow={0.35}
-            className="!p-0"
-          >
-            Qala AI
-          </GradientText>
+        <motion.h1 {...rise(1)} className="mt-6 text-[76px] font-bold leading-[80px] tracking-[-0.035em] text-ink">
+          Qala AI
         </motion.h1>
 
-        <motion.p
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.55, duration: 0.9, ease }}
-          className="mt-6 max-w-[30ch] text-balance text-[clamp(22px,2.4vw,32px)] font-medium leading-tight text-ink-50"
-        >
+        <motion.p {...rise(2)} className="mt-4 max-w-[34ch] text-balance text-[22px] leading-[30px] text-ink-70">
           {t('tagline')}
         </motion.p>
 
-        {/* live numbers from /api/overview — never invented */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.8, duration: 0.9, ease }}
-          className="mt-9 flex min-h-[86px] flex-wrap items-stretch justify-center gap-3"
-        >
+        {/* numbers from /api/overview — static, never invented */}
+        <motion.div {...rise(3)} className="mt-10 grid w-full max-w-[720px] grid-cols-3 gap-3">
           {ov.data ? (
             <>
-              <Stat value={ov.data.sources} label={lang === 'kk' ? t('sources') : plural(ov.data.sources, 'источник', 'источника', 'источников')} tone="#3cc8f0" />
-              <Stat value={ov.data.rows} label={t('rows')} tone="#8ee3fb" />
-              <Stat value={ov.data.problems} label={lang === 'kk' ? t('problemsFound') : `${plural(ov.data.problems, 'проблема найдена', 'проблемы найдены', 'проблем найдено')} алгоритмом`} tone="#ff7a6b" />
+              <Stat value={ov.data.sources} label={kk ? t('sources') : plural(ov.data.sources, 'источник данных', 'источника данных', 'источников данных')} />
+              <Stat value={ov.data.rows} label={t('rows')} />
+              <Stat value={ov.data.problems} label={kk ? t('problemsFound') : `${plural(ov.data.problems, 'проблема найдена', 'проблемы найдены', 'проблем найдено')} алгоритмом`} />
             </>
           ) : ov.error ? (
-            <div className="glass flex items-center gap-3 rounded-[22px] px-5 text-[15px] text-ink-300">
-              <ToneDot tone="warning" />
-              {t('noApi')} — карта и ИИ-помощник доступны
+            <div className="col-span-3 rounded-lg border border-line bg-card px-5 py-4 text-body text-ink-70">
+              {t('noApi')} — карта и помощник всё равно доступны
             </div>
           ) : (
-            [0, 1, 2].map((i) => <Skeleton key={i} className="h-[86px] w-[200px] rounded-[22px]" />)
+            [0, 1, 2].map((i) => <Skeleton key={i} className="h-[104px] rounded-lg" />)
           )}
         </motion.div>
 
         {ov.data?.headline && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 1.6, duration: 0.8 }}
-            className="mt-5 inline-flex max-w-[60ch] items-center gap-2.5 rounded-full border border-coral-400/25 bg-coral-400/[0.08] px-4 py-2 text-[15px] text-coral-300"
-          >
-            <ToneDot tone="danger" pulse />
-            {ov.data.headline}
+          <motion.div {...rise(4)} className="mt-3 flex w-full max-w-[720px] items-start gap-3 rounded-lg border border-green-line bg-green-tint p-4 text-left">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-card text-green">
+              <Radar className="size-[18px]" strokeWidth={STROKE} aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-caption text-green-ink/75">{kk ? 'Басты қорытынды' : 'Главная находка'}</span>
+              <span className="block text-body text-green-ink">{insight(ov.data.headline)}</span>
+            </span>
           </motion.div>
         )}
 
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 1.0, duration: 0.9, ease }}
-          className="mt-10 flex flex-wrap items-center justify-center gap-4"
-        >
-          <StarBorder
-            onClick={openCity}
-            color="#9bf8d9"
-            trailColor="#3cc8f0"
-            radius={22}
-            thickness={1.5}
-            stars={2}
-            glow={1}
-            sparkle
-            duration={3.2}
-            backgroundColor="linear-gradient(120deg, rgba(92,242,194,.22), rgba(60,200,240,.14))"
-            borderColor="rgba(155,248,217,.35)"
-            textColor="#f4f9fa"
-            className="h-16 px-8 text-[19px] font-semibold shadow-[0_20px_60px_-15px_rgba(92,242,194,.55)]"
-            data-autofocus
-          >
+        <motion.div {...rise(5)} className="mt-10 flex flex-wrap items-center justify-center gap-3">
+          <Btn variant="primary" size="lg" iconRight={ArrowRight} onClick={openCity} className="h-14 px-8 text-[16px]" data-autofocus>
             {t('openCity')}
-            <ArrowRight className="size-5" />
-          </StarBorder>
-          <Btn icon={Play} size="lg" variant="ghost" onClick={() => startAutopilot()} className="h-16 text-ink-100">
+          </Btn>
+          <Btn variant="secondary" size="lg" icon={Play} onClick={() => startAutopilot()} className="h-14 px-7 text-[16px]">
             {t('autopilot60')}
           </Btn>
         </motion.div>
 
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1.4, duration: 1 }}
-          className="mt-14 w-full max-w-[720px]"
-        >
-          <Explainer />
+        <motion.div {...rise(6)} className="mt-14">
+          <Pipeline kk={kk} />
         </motion.div>
       </div>
     </motion.section>
   )
 }
 
-function Stat({ value, label, tone }: { value: number; label: string; tone: string }) {
-  const p = numParts(value)
+function Stat({ value, label }: { value: number; label: string }) {
   return (
-    <div className="glass flex min-w-[190px] flex-col items-start gap-1 rounded-[22px] px-5 py-4 text-left">
-      <div className="flex items-baseline gap-1 font-display text-[34px] font-semibold leading-none tracking-tight" style={{ color: tone, textShadow: `0 0 28px ${tone}66` }}>
-        <CountUp to={p.value} decimals={p.decimals} duration={2.2} separator=" " trigger="load" easing="expo" className="tabular" />
-        <span className="text-[20px]">{p.suffix}</span>
-      </div>
-      <div className="text-[15px] text-ink-200">{label}</div>
+    <div className="card flex flex-col items-start gap-1 px-5 py-4 text-left">
+      <span className="tabular text-num text-ink">{fmt(value)}</span>
+      <span className="text-[15px] leading-[20px] text-ink-70">{label}</span>
     </div>
   )
 }
 
-function Explainer() {
-  const box = useRef<HTMLDivElement>(null)
-  const a = useRef<HTMLDivElement>(null)
-  const b = useRef<HTMLDivElement>(null)
-  const c = useRef<HTMLDivElement>(null)
+function Pipeline({ kk }: { kk: boolean }) {
   const steps = [
-    { ref: a, icon: Database, label: 'Данные', hint: 'собираем', color: '#3cc8f0' },
-    { ref: b, icon: Sparkles, label: 'Закономерности', hint: 'находим', color: '#9b8cff' },
-    { ref: c, icon: Lightbulb, label: 'Решения', hint: 'предлагаем', color: '#5cf2c2' },
+    { icon: Database, label: kk ? 'Деректер' : 'Данные', hint: kk ? 'жинаймыз' : 'собираем' },
+    { icon: Radar, label: kk ? 'Заңдылықтар' : 'Закономерности', hint: kk ? 'табамыз' : 'находим' },
+    { icon: Lightbulb, label: kk ? 'Шешімдер' : 'Решения', hint: kk ? 'ұсынамыз' : 'предлагаем' },
   ]
   return (
-    <div ref={box} className="relative flex items-center justify-between px-2">
-      {steps.map((s) => (
-        <div key={s.label} className="relative z-10 flex w-[160px] flex-col items-center gap-2">
-          <div
-            ref={s.ref}
-            className="glass flex size-14 items-center justify-center rounded-[18px]"
-            style={{ boxShadow: `0 0 0 1px ${s.color}40, 0 10px 40px -10px ${s.color}90` }}
-          >
-            <s.icon className="size-6" style={{ color: s.color }} />
-          </div>
-          <div className="text-[16px] font-medium text-ink-50">{s.label}</div>
-          <div className="-mt-1.5 text-[13px] text-ink-300">{s.hint}</div>
-        </div>
+    <ol className="flex items-center" aria-label="Как это работает">
+      {steps.map((s, i) => (
+        <li key={s.label} className="flex items-center">
+          {i > 0 && <span aria-hidden className="h-px w-10 bg-line-strong" />}
+          <span className="flex items-center gap-2.5 rounded-full border border-line bg-card py-1.5 pl-1.5 pr-4">
+            <span className="flex size-8 items-center justify-center rounded-full bg-green-tint text-green">
+              <s.icon className="size-4" strokeWidth={STROKE} aria-hidden />
+            </span>
+            <span className="text-label text-ink">{s.label}</span>
+            <span className="text-caption text-ink-45">{s.hint}</span>
+          </span>
+        </li>
       ))}
-      <AnimatedBeam containerRef={box} fromRef={a} toRef={b} curvature={-30} gradientStartColor="#3cc8f0" gradientStopColor="#9b8cff" pathColor="#b5c8cf" pathOpacity={0.12} pathWidth={2} duration={3.2} startYOffset={-8} endYOffset={-8} />
-      <AnimatedBeam containerRef={box} fromRef={b} toRef={c} curvature={-30} gradientStartColor="#9b8cff" gradientStopColor="#5cf2c2" pathColor="#b5c8cf" pathOpacity={0.12} pathWidth={2} duration={3.2} delay={1.6} startYOffset={-8} endYOffset={-8} />
-    </div>
+    </ol>
   )
 }

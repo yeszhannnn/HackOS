@@ -1,17 +1,17 @@
 /** Owner: UI. Right rail — problems found by the algorithm, sorted by severity. */
 import { motion } from 'motion/react'
-import { ChevronRight, Radar as RadarIcon } from 'lucide-react'
-import SpotlightCard from '@/components/reactbits/SpotlightCard'
 import type { ProblemCard } from '@/types/contracts'
 import { useApp } from '@/store/app'
+import { cn } from '@/lib/utils'
 import { useProblems } from '../data'
 import { useT } from '../i18n'
-import { DOMAIN, TONE, TONE_SOFT, alpha, severityTone } from '../tokens'
+import { DOMAIN, STROKE } from '../tokens'
 import { fmtNum } from '../format'
-import { EmptyState, Skeleton } from '../primitives'
+import { EmptyState, Skeleton, fadeUp } from '../primitives'
 import { openProblem } from '../flow'
+import { EDGE, PANEL_TOP, SLIDE } from '../shell/layout'
 
-export const RAIL_W = 368
+export const RAIL_W = 340
 
 export default function ProblemRail() {
   const t = useT()
@@ -21,59 +21,38 @@ export default function ProblemRail() {
   return (
     <motion.section
       data-coach="rail"
-      initial={{ x: 40, opacity: 0 }}
+      initial={{ x: 24, opacity: 0 }}
       animate={{ x: 0, opacity: 1 }}
-      exit={{ x: 40, opacity: 0, transition: { duration: 0.25 } }}
-      transition={{ type: 'spring', stiffness: 220, damping: 30 }}
-      className="glass pointer-events-auto absolute bottom-[84px] right-4 top-[92px] z-20 flex flex-col overflow-hidden !rounded-[28px]"
-      style={{ width: RAIL_W }}
+      exit={{ x: 24, opacity: 0, transition: { duration: 0.16 } }}
+      transition={SLIDE}
+      className="surface pointer-events-auto absolute z-20 flex flex-col overflow-hidden"
+      style={{ width: RAIL_W, right: EDGE, top: PANEL_TOP, maxHeight: `calc(100% - ${PANEL_TOP + EDGE}px)` }}
       aria-label={t('problems')}
     >
-      <header className="flex items-start justify-between gap-3 px-5 pb-3 pt-5">
-        <div>
-          <h2 className="font-display text-[19px] font-semibold tracking-tight text-ink-50">{t('problems')}</h2>
-          <p className="mt-1 flex items-center gap-1.5 text-[14px] text-ink-300">
-            <RadarIcon className="size-4 text-iris-400" />
-            {data ? `${data.length} · ${t('foundByAlgo')}` : t('foundByAlgo')}
-          </p>
-        </div>
+      <header className="px-5 pb-3 pt-5">
+        <h2 className="text-h2 text-ink">{t('problems')}</h2>
+        <p className="mt-0.5 text-caption text-ink-45">{data ? `${data.length} · ${t('foundByAlgo')}` : t('foundByAlgo')}</p>
       </header>
 
-      <div className="scroll-soft flex-1 overflow-y-auto px-3 pb-3" data-lenis-prevent>
+      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-3 pb-3" data-lenis-prevent>
         {loading && (
-          <div className="flex flex-col gap-2.5 px-1">
+          <div className="flex flex-col gap-2">
             {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-[104px]" />
+              <Skeleton key={i} className="h-[112px] rounded-lg" />
             ))}
           </div>
         )}
         {error && (
-          <EmptyState
-            className="mx-1"
-            title={t('noApi')}
-            hint="Как только сервер ответит, здесь появятся проблемы, найденные алгоритмом."
-            onRetry={reload}
-          />
+          <EmptyState title={t('noApi')} hint="Как только сервер ответит, здесь появятся проблемы, найденные алгоритмом." onRetry={reload} />
         )}
-        {data && data.length === 0 && <EmptyState className="mx-1" title="Проблем не найдено" hint="Алгоритм не нашёл отклонений в данных." />}
-        <motion.ul
-          className="flex flex-col gap-2.5"
-          initial="hidden"
-          animate="show"
-          variants={{ hidden: {}, show: { transition: { staggerChildren: 0.07, delayChildren: 0.15 } } }}
-        >
+        {data && data.length === 0 && <EmptyState title="Проблем не найдено" hint="Алгоритм не нашёл отклонений в данных." />}
+        <ul className="flex flex-col gap-2">
           {list.map((p, i) => (
-            <motion.li
-              key={p.slug}
-              variants={{
-                hidden: { opacity: 0, x: 24, filter: 'blur(6px)' },
-                show: { opacity: 1, x: 0, filter: 'blur(0px)', transition: { type: 'spring', stiffness: 260, damping: 28 } },
-              }}
-            >
+            <motion.li key={p.slug} variants={fadeUp} initial="hidden" animate="show" custom={i}>
               <ProblemItem p={p} rank={i + 1} />
             </motion.li>
           ))}
-        </motion.ul>
+        </ul>
       </div>
     </motion.section>
   )
@@ -81,77 +60,45 @@ export default function ProblemRail() {
 
 function ProblemItem({ p, rank }: { p: ProblemCard; rank: number }) {
   const lang = useApp((s) => s.lang)
-  const tone = severityTone(p.severity)
-  const c = TONE[tone]
   const D = DOMAIN[p.domain] ?? DOMAIN.society
   const m = p.metrics?.[0]
+  const sev = Math.round(p.severity)
   return (
-    <motion.div layoutId={`problem-${p.slug}`} transition={{ type: 'spring', stiffness: 260, damping: 32 }} className="rounded-[20px]">
-      <SpotlightCard
-        role="button"
-        tabIndex={0}
-        aria-label={`${p.title}. Серьёзность ${p.severity} из 100`}
-        onClick={() => openProblem(p.slug)}
-        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), openProblem(p.slug))}
-        spotlightColor={alpha(c, 0.9)}
-        intensity={0.16}
-        spotlightSize={220}
-        borderGlow={0.9}
-        className="group !rounded-[20px] !p-0 cursor-pointer outline-none transition-transform duration-300 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-mint-400/70"
-        style={
-          {
-            '--spotlight-card-surface': 'rgba(255,255,255,0.035)',
-            '--spotlight-card-border': 'rgba(255,255,255,0.07)',
-            '--spotlight-card-shadow': 'none',
-          } as React.CSSProperties
-        }
-      >
-        <div className="relative flex gap-3 p-3.5">
-          <span
-            className="flex size-11 shrink-0 items-center justify-center rounded-[14px]"
-            style={{ background: alpha(c, 0.12), color: c, boxShadow: `inset 0 0 0 1px ${alpha(c, 0.25)}` }}
-          >
-            <D.icon className="size-5" strokeWidth={2} />
+    <button
+      type="button"
+      aria-label={`${p.title}. Серьёзность ${sev} из 100`}
+      onClick={() => openProblem(p.slug)}
+      className="card card-interactive flex w-full gap-3 p-3.5 pr-4 text-left"
+    >
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-paper text-ink">
+        <D.icon className="size-[18px]" strokeWidth={STROKE} aria-hidden />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex items-center gap-2 text-caption text-ink-45">
+          {D[lang]}
+          {rank === 1 && <span className="rounded-full bg-green-tint px-2 text-caption font-semibold text-green-ink">№1</span>}
+        </span>
+        <span className="mt-0.5 line-clamp-2 text-[16px] font-semibold leading-[22px] text-ink">{p.title}</span>
+        {m && (
+          <span className="mt-1 line-clamp-1 text-caption text-ink-70">
+            <b className="tabular font-semibold text-ink">{fmtNum(m.value)}</b>
+            {m.unit ? ` ${m.unit}` : ''} · {m.label.charAt(0).toLowerCase() + m.label.slice(1)}
           </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <span className="text-[12px] font-medium uppercase tracking-[0.1em] text-ink-300">{D[lang]}</span>
-              {rank === 1 && (
-                <span className="rounded-full px-1.5 py-0.5 text-[11px] font-semibold" style={{ color: c, background: alpha(c, 0.14) }}>
-                  №1
-                </span>
-              )}
-            </div>
-            <div className="mt-0.5 truncate text-[16.5px] font-semibold leading-tight text-ink-50">{p.title}</div>
-            {m && (
-              <div className="mt-1.5 flex items-baseline gap-1.5 text-[14px] text-ink-300">
-                <span className="tabular text-[15px] font-semibold" style={{ color: TONE[m.tone ?? tone] }}>
-                  {fmtNum(m.value)}
-                </span>
-                <span className="truncate">
-                  {m.unit} · {m.label.toLowerCase()}
-                </span>
-              </div>
-            )}
-            {/* severity bar */}
-            <div className="mt-2.5 flex items-center gap-2">
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
-                <motion.div
-                  className="h-full rounded-full"
-                  style={{ background: `linear-gradient(90deg, ${alpha(c, 0.5)}, ${TONE_SOFT[tone]})`, boxShadow: `0 0 12px ${alpha(c, 0.7)}` }}
-                  initial={{ width: 0 }}
-                  animate={{ width: `${p.severity}%` }}
-                  transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1], delay: 0.3 + rank * 0.06 }}
-                />
-              </div>
-              <span className="tabular w-7 text-right text-[13px] font-semibold" style={{ color: c }}>
-                {Math.round(p.severity)}
-              </span>
-            </div>
-          </div>
-          <ChevronRight className="mt-3 size-5 shrink-0 text-ink-400 transition-transform group-hover:translate-x-0.5 group-hover:text-ink-100" />
-        </div>
-      </SpotlightCard>
-    </motion.div>
+        )}
+        <span className="mt-2.5 flex items-center gap-2.5">
+          <SeverityMeter value={sev} className="flex-1" />
+          <span className="tabular w-6 text-right text-caption font-semibold text-ink">{sev}</span>
+        </span>
+      </span>
+    </button>
+  )
+}
+
+/** Neutral severity meter: ink fill on a hairline track. Static — never animates. */
+export function SeverityMeter({ value, className }: { value: number; className?: string }) {
+  return (
+    <span className={cn('block h-1 overflow-hidden rounded-full bg-line', className)} aria-hidden>
+      <span className="block h-full rounded-full bg-ink" style={{ width: `${Math.max(2, Math.min(100, value))}%` }} />
+    </span>
   )
 }

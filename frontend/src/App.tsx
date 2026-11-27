@@ -1,6 +1,6 @@
 /** Owner: UI/UX. App shell: intro → city / datalab / decisions screens. The Cesium map is ALWAYS mounted. */
-import { useEffect } from 'react'
-import { AnimatePresence, MotionConfig, LayoutGroup } from 'motion/react'
+import { useEffect, useRef } from 'react'
+import { AnimatePresence, MotionConfig } from 'motion/react'
 import CityMap from '@/map/CityMap'
 import { useApp } from '@/store/app'
 import Intro from '@/ui/intro/Intro'
@@ -8,6 +8,7 @@ import TopBar from '@/ui/shell/TopBar'
 import ChatDock, { CHAT_W } from '@/ui/shell/ChatDock'
 import AutopilotPill from '@/ui/shell/AutopilotPill'
 import Coachmarks from '@/ui/shell/Coachmarks'
+import { EDGE } from '@/ui/shell/layout'
 import ProblemRail, { RAIL_W } from '@/ui/city/ProblemRail'
 import Legend from '@/ui/city/Legend'
 import ProblemSheet, { SHEET_W } from '@/ui/problem/ProblemSheet'
@@ -39,8 +40,22 @@ export default function App() {
   // chat: open on the city, tucked away on the full-screen screens
   useEffect(() => {
     if (screen === 'datalab' || screen === 'decisions') useApp.getState().setChatOpen(false)
-    if (screen === 'city') useApp.getState().setChatOpen(true)
+    if (screen === 'city' && !useApp.getState().selectedProblem) useApp.getState().setChatOpen(true)
   }, [screen])
+
+  // the map is the hero: while a problem sheet is open the chat folds into a compact button,
+  // and comes back when the sheet closes (if it was open before)
+  const chatWasOpen = useRef(false)
+  useEffect(() => {
+    const s = useApp.getState()
+    if (selected) {
+      chatWasOpen.current = chatWasOpen.current || s.chatOpen
+      s.setChatOpen(false)
+    } else {
+      if (chatWasOpen.current && s.screen === 'city') s.setChatOpen(true)
+      chatWasOpen.current = false
+    }
+  }, [selected])
 
   // restore A+ preference
   useEffect(() => {
@@ -52,30 +67,27 @@ export default function App() {
   }, [])
 
   const onCity = screen === 'city'
-  const rightW = onCity ? (selected ? SHEET_W : RAIL_W) + 32 : 0
+  const leftW = chatOpen ? CHAT_W + EDGE * 2 : 0
+  const rightW = onCity ? (selected ? SHEET_W : RAIL_W) + EDGE * 2 : 0
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative h-full w-full overflow-hidden bg-ink-950">
+      <div className="relative h-full w-full overflow-hidden bg-paper">
         {/* 3D city — never unmounted (Cesium must survive) */}
         <div className="absolute inset-0" aria-hidden={!onCity}>
           <CityMap />
         </div>
-        {/* soft vignette so floating glass reads well over bright imagery */}
-        <div aria-hidden className="pointer-events-none absolute inset-0 z-[5] bg-[radial-gradient(ellipse_at_center,transparent_55%,rgba(3,7,10,.55))]" />
 
         <AnimatePresence>{screen === 'intro' && <Intro key="intro" />}</AnimatePresence>
 
         {screen !== 'intro' && (
           <div className="pointer-events-none absolute inset-0 z-10">
-            <LayoutGroup>
-              <AnimatePresence mode="popLayout">
-                {onCity && !selected && <ProblemRail key="rail" />}
-                {onCity && selected && <ProblemSheet key={`sheet-${selected}`} slug={selected} />}
-              </AnimatePresence>
-            </LayoutGroup>
+            <AnimatePresence initial={false}>
+              {onCity && !selected && <ProblemRail key="rail" />}
+              {onCity && selected && <ProblemSheet key={`sheet-${selected}`} slug={selected} />}
+            </AnimatePresence>
             <AnimatePresence>
-              {onCity && !smeta && !touring && !(selected && chatOpen) && <Legend key="legend" offsetLeft={chatOpen ? CHAT_W + 32 : 0} offsetRight={rightW} />}
+              {onCity && !smeta && !touring && <Legend key="legend" offsetLeft={leftW} offsetRight={rightW} />}
             </AnimatePresence>
 
             <AnimatePresence>
@@ -95,10 +107,9 @@ export default function App() {
         <ReportView />
 
         {isMock && (
-          <div className="pointer-events-none fixed bottom-1 right-2 z-[80] font-mono text-[10px] text-coral-300/70">DEV · ?mock=1 · демо-данные</div>
+          <div className="pointer-events-none fixed bottom-1 right-2 z-[80] text-caption text-ink-45">DEV · ?mock=1 · демо-данные</div>
         )}
       </div>
     </MotionConfig>
   )
 }
-

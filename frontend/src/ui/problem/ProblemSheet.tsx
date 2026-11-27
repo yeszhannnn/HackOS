@@ -1,22 +1,24 @@
-/** Owner: UI. Problem sheet — morphs out of the rail card (shared layoutId). */
+/** Owner: UI. Problem sheet — slides in from the right over the map. */
 import { useEffect, useRef } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowLeft, HelpCircle, Lightbulb, Radar as RadarIcon, X, LayoutGrid } from 'lucide-react'
+import { ArrowLeft, Hammer, Lightbulb, Radar as RadarIcon, X } from 'lucide-react'
 import { useApp } from '@/store/app'
 import { cn } from '@/lib/utils'
-import type { ProblemCard } from '@/types/contracts'
+import type { ProblemCard, ProblemDetail } from '@/types/contracts'
 import { useProblem, useProblems } from '../data'
 import { useUI, type SheetTab } from '../uiStore'
 import { useT } from '../i18n'
-import { DOMAIN, TONE, alpha, severityTone } from '../tokens'
-import { BigMetric, Btn, EmptyState, SectionLabel, Skeleton, Thinking } from '../primitives'
-import { closeProblem } from '../flow'
+import { DOMAIN, STROKE } from '../tokens'
+import { BigMetric, Btn, EmptyState, IconBtn, SectionLabel, Skeleton, Thinking } from '../primitives'
+import { buildSolution, closeProblem } from '../flow'
 import Chart from '../charts/Chart'
+import { BASE, EDGE, PANEL_TOP, SLIDE } from '../shell/layout'
+import { SeverityMeter } from '../city/ProblemRail'
 import ReceiptChain, { SourceChips } from './ReceiptChain'
 import CauseTree from './CauseTree'
-import SolutionCards from './SolutionCards'
+import SolutionCards, { pickRecommended } from './SolutionCards'
 
-export const SHEET_W = 560
+export const SHEET_W = 452
 
 export default function ProblemSheet({ slug }: { slug: string }) {
   const t = useT()
@@ -30,7 +32,7 @@ export default function ProblemSheet({ slug }: { slug: string }) {
   const scroller = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    scroller.current?.scrollTo({ top: 0, behavior: 'smooth' })
+    scroller.current?.scrollTo({ top: 0 })
   }, [tab, slug])
 
   useEffect(() => {
@@ -41,210 +43,190 @@ export default function ProblemSheet({ slug }: { slug: string }) {
     return () => window.removeEventListener('keydown', k)
   }, [])
 
-  const tone = severityTone(p?.severity ?? 0)
-  const c = TONE[tone]
   const D = p ? (DOMAIN[p.domain] ?? DOMAIN.society) : DOMAIN.society
+  const best = detail ? pickRecommended(detail.solutions) : undefined
 
-  const tabs: { id: SheetTab; label: string; icon: typeof HelpCircle }[] = [
-    { id: 'overview', label: t('overview'), icon: LayoutGrid },
-    { id: 'why', label: t('why'), icon: HelpCircle },
-    { id: 'solutions', label: lang === 'kk' ? 'Шешімдер' : 'Решения', icon: Lightbulb },
+  const tabs: { id: SheetTab; label: string }[] = [
+    { id: 'overview', label: t('overview') },
+    { id: 'why', label: t('why') },
+    { id: 'solutions', label: lang === 'kk' ? 'Шешімдер' : 'Решения' },
   ]
 
   return (
     <motion.section
-      layoutId={`problem-${slug}`}
-      transition={{ type: 'spring', stiffness: 240, damping: 32 }}
-      className="glass-strong pointer-events-auto absolute bottom-4 right-4 top-[92px] z-30 flex flex-col overflow-hidden !rounded-[30px]"
-      style={{ width: SHEET_W, boxShadow: `0 0 0 1px ${alpha(c, 0.16)}, 0 30px 80px -30px ${alpha(c, 0.45)}, var(--shadow-glass)` }}
+      initial={{ x: 32, opacity: 0 }}
+      animate={{ x: 0, opacity: 1 }}
+      exit={{ x: 32, opacity: 0, transition: { duration: 0.16 } }}
+      transition={SLIDE}
+      className="surface pointer-events-auto absolute z-30 flex flex-col overflow-hidden"
+      style={{ width: SHEET_W, right: EDGE, top: PANEL_TOP, bottom: EDGE }}
       aria-label={p?.title}
       role="dialog"
     >
-      {/* tone wash */}
-      <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full blur-3xl" style={{ background: alpha(c, 0.18) }} />
+      {/* header */}
+      <header className="flex items-center gap-1 px-3 pt-3">
+        <Btn icon={ArrowLeft} variant="ghost" size="md" onClick={closeProblem} className="px-3">
+          {t('back')}
+        </Btn>
+        <div className="flex-1" />
+        {p && (
+          <span className="flex h-8 items-center gap-1.5 rounded-full bg-paper px-3 text-caption text-ink-70">
+            <D.icon className="size-4 text-ink" strokeWidth={STROKE} aria-hidden /> {D[lang]}
+          </span>
+        )}
+        <IconBtn icon={X} label={t('close')} onClick={closeProblem} />
+      </header>
 
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="relative flex min-h-0 flex-1 flex-col">
-        {/* header */}
-        <header className="flex items-center gap-2 px-4 pt-4">
-          <Btn icon={ArrowLeft} variant="ghost" size="sm" onClick={closeProblem} className="-ml-1">
-            {t('back')}
-          </Btn>
-          <div className="flex-1" />
-          {p && (
-            <span className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium" style={{ color: c, background: alpha(c, 0.12) }}>
-              <D.icon className="size-4" /> {D[lang]}
-            </span>
-          )}
-          <button
-            onClick={closeProblem}
-            aria-label={t('close')}
-            className="flex size-11 items-center justify-center rounded-full text-ink-300 transition hover:bg-white/10 hover:text-ink-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-400/70"
-          >
-            <X className="size-5" />
-          </button>
-        </header>
-
-        <div className="px-6 pt-2">
-          {p ? (
-            <>
-              <div className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.14em]" style={{ color: c }}>
-                Серьёзность {Math.round(p.severity)}/100
-                <span className="h-1.5 w-24 overflow-hidden rounded-full bg-white/[0.08]">
-                  <motion.span className="block h-full rounded-full" style={{ background: c }} initial={{ width: 0 }} animate={{ width: `${p.severity}%` }} transition={{ duration: 1, delay: 0.3 }} />
-                </span>
-              </div>
-              <h2 className="mt-1.5 font-display text-[27px] font-semibold leading-[1.1] tracking-tight text-ink-50">{p.title}</h2>
-              <p className="mt-2 text-[17px] leading-snug text-ink-100">{p.summary}</p>
-            </>
-          ) : (
-            <div className="flex flex-col gap-2">
-              <Skeleton className="h-8 w-2/3" />
-              <Skeleton className="h-5 w-full" />
+      <div className="px-5 pt-2">
+        {p ? (
+          <>
+            <div className="flex items-center gap-3 text-label text-ink-70">
+              <span>
+                Серьёзность <b className="tabular font-semibold text-ink">{Math.round(p.severity)}</b> из 100
+              </span>
+              <SeverityMeter value={p.severity} className="w-24" />
             </div>
-          )}
-        </div>
+            <h2 className="mt-2 text-h1 text-ink">{p.title}</h2>
+            <p className="mt-2 text-body text-ink-70">{p.summary}</p>
+          </>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-8 w-2/3" />
+            <Skeleton className="h-12 w-full" />
+          </div>
+        )}
+      </div>
 
-        {/* tabs */}
-        <div className="mx-6 mt-4 flex gap-1 rounded-[18px] bg-black/25 p-1" role="tablist">
-          {tabs.map((x) => (
-            <button
-              key={x.id}
-              role="tab"
-              aria-selected={tab === x.id}
-              onClick={() => setTab(x.id)}
-              className={cn(
-                'relative flex h-11 flex-1 items-center justify-center gap-2 rounded-[14px] text-[15px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-400/70',
-                tab === x.id ? 'text-ink-50' : 'text-ink-300 hover:text-ink-100',
-              )}
-            >
-              {tab === x.id && <motion.span layoutId="sheet-tab" className="absolute inset-0 rounded-[14px] bg-white/[0.09] ring-1 ring-white/10" transition={{ type: 'spring', stiffness: 400, damping: 34 }} />}
-              <x.icon className="relative size-[18px]" />
-              <span className="relative">{x.label}</span>
-            </button>
-          ))}
-        </div>
+      {/* tabs: one sliding indicator */}
+      <div className="mx-5 mt-4 flex h-11 shrink-0 rounded-full bg-paper p-1" role="tablist" aria-label="Разделы">
+        {tabs.map((x) => (
+          <button
+            key={x.id}
+            role="tab"
+            aria-selected={tab === x.id}
+            onClick={() => setTab(x.id)}
+            className={cn('pressable relative flex-1 rounded-full text-label', tab === x.id ? 'text-ink' : 'text-ink-45 hover:text-ink')}
+          >
+            {tab === x.id && (
+              <motion.span layoutId="sheet-tab-indicator" className="absolute inset-0 rounded-full bg-card shadow-2" transition={{ duration: 0.2, ease: BASE.ease }} />
+            )}
+            <span className="relative">{x.label}</span>
+          </button>
+        ))}
+      </div>
 
-        {/* content */}
-        <div ref={scroller} className="scroll-soft relative mt-1 min-h-0 flex-1 overflow-y-auto px-6 pb-28 pt-4" data-lenis-prevent>
-          {error && !detail && (
-            <EmptyState className="mb-4" title="Подробности пока недоступны" hint="Сервер не ответил. Основные цифры — из списка проблем." onRetry={reload} />
-          )}
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={tab}
-              initial={{ opacity: 0, y: 10, filter: 'blur(6px)' }}
-              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-              exit={{ opacity: 0, y: -8, filter: 'blur(6px)' }}
-              transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-            >
-              {tab === 'overview' && <Overview p={p} detailLoaded={!!detail} />}
-              {tab === 'why' && (
-                <div className="flex flex-col gap-5">
-                  {detail ? (
-                    <>
-                      {detail.receipt.pattern && (
-                        <div className="rounded-[18px] border border-iris-400/20 bg-iris-400/[0.06] p-4">
-                          <SectionLabel tone="ai" className="mb-1.5">
-                            <RadarIcon className="size-4" /> Закономерность в данных
-                          </SectionLabel>
-                          <div className="text-[16px] leading-snug text-ink-50">{detail.receipt.pattern.text}</div>
-                          {detail.receipt.pattern.stat && <div className="mt-1.5 font-mono text-[13px] text-iris-300">{detail.receipt.pattern.stat}</div>}
+      {/* content */}
+      <div ref={scroller} className="scroll-thin relative mt-1 min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-4" data-lenis-prevent>
+        {error && !detail && (
+          <EmptyState className="mb-4" title="Подробности пока недоступны" hint="Сервер не ответил. Основные цифры — из списка проблем." onRetry={reload} />
+        )}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={BASE}>
+            {tab === 'overview' && <Overview p={p} detail={detail} />}
+            {tab === 'why' && (
+              <div className="flex flex-col gap-5">
+                {detail ? (
+                  <>
+                    {detail.receipt.pattern && (
+                      <div className="rounded-lg border border-green-line bg-green-tint p-4">
+                        <div className="flex items-center gap-2 text-label text-green-ink">
+                          <RadarIcon className="size-4 text-green" strokeWidth={STROKE} aria-hidden /> Закономерность в данных
                         </div>
-                      )}
-                      <div>
-                        <SectionLabel>Из чего складывается проблема</SectionLabel>
-                        <CauseTree root={detail.why} />
+                        <div className="mt-1.5 text-body text-green-ink">{detail.receipt.pattern.text}</div>
+                        {detail.receipt.pattern.stat && <div className="mt-2 text-caption text-green-ink/80">{detail.receipt.pattern.stat}</div>}
                       </div>
-                    </>
-                  ) : error ? null : (
-                    <div className="flex flex-col gap-3">
-                      <Thinking>ИИ разбирает причины…</Thinking>
-                      {[0, 1, 2].map((i) => (
-                        <Skeleton key={i} className="h-20" />
-                      ))}
+                    )}
+                    <div>
+                      <SectionLabel>Из чего складывается проблема</SectionLabel>
+                      <CauseTree root={detail.why} />
                     </div>
-                  )}
-                </div>
-              )}
-              {tab === 'solutions' &&
-                (detail ? (
-                  <SolutionCards solutions={detail.solutions} />
+                  </>
                 ) : error ? null : (
                   <div className="flex flex-col gap-3">
-                    <Thinking>ИИ подбирает решения…</Thinking>
+                    <Thinking>Разбираю причины…</Thinking>
                     {[0, 1, 2].map((i) => (
-                      <Skeleton key={i} className="h-44" />
+                      <Skeleton key={i} className="h-20" />
                     ))}
                   </div>
-                ))}
-            </motion.div>
-          </AnimatePresence>
-        </div>
+                )}
+              </div>
+            )}
+            {tab === 'solutions' &&
+              (detail ? (
+                <SolutionCards solutions={detail.solutions} />
+              ) : error ? null : (
+                <div className="flex flex-col gap-3">
+                  <Thinking>Подбираю решения…</Thinking>
+                  {[0, 1, 2].map((i) => (
+                    <Skeleton key={i} className="h-44" />
+                  ))}
+                </div>
+              ))}
+          </motion.div>
+        </AnimatePresence>
+      </div>
 
-        {/* one primary action per view */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,transparent,rgba(6,13,18,.92)_40%)] px-6 pb-5 pt-10">
-          <div className="pointer-events-auto flex gap-2">
-            {tab === 'overview' && (
-              <>
-                <Btn icon={HelpCircle} onClick={() => setTab('why')} className="flex-1">
-                  {t('why')}
-                </Btn>
-                <Btn icon={Lightbulb} variant="primary" magnetic onClick={() => setTab('solutions')} className="w-full">
-                  {t('showSolutions')}
-                </Btn>
-              </>
-            )}
-            {tab === 'why' && (
-              <Btn icon={Lightbulb} variant="primary" magnetic onClick={() => setTab('solutions')} className="w-full">
-                {t('showSolutions')}
-              </Btn>
-            )}
-            {tab === 'solutions' && (
-              <div className="w-full text-center text-[14px] text-ink-300">Нажмите «{t('buildOnMap')}», чтобы увидеть решение в городе и его смету</div>
-            )}
-          </div>
-        </div>
-      </motion.div>
+      {/* sticky footer: one primary action per view */}
+      <footer className="flex shrink-0 gap-2 border-t border-line px-5 py-4">
+        {tab === 'overview' && (
+          <>
+            <Btn onClick={() => setTab('why')} size="lg">
+              {t('why')}
+            </Btn>
+            <Btn icon={Lightbulb} variant="primary" size="lg" onClick={() => setTab('solutions')} className="flex-1">
+              {t('showSolutions')}
+            </Btn>
+          </>
+        )}
+        {tab === 'why' && (
+          <Btn icon={Lightbulb} variant="primary" size="lg" onClick={() => setTab('solutions')} className="flex-1">
+            {t('showSolutions')}
+          </Btn>
+        )}
+        {tab === 'solutions' && (
+          <Btn icon={Hammer} variant="primary" size="lg" disabled={!best} onClick={() => best && buildSolution(best.id)} className="flex-1">
+            {t('buildOnMap')}
+          </Btn>
+        )}
+      </footer>
     </motion.section>
   )
 }
 
-function Overview({ p, detailLoaded }: { p: ReturnType<typeof useProblem>['data'] | ProblemCard | undefined; detailLoaded: boolean }) {
+function Overview({ p, detail }: { p: ProblemDetail | ProblemCard | undefined; detail: ProblemDetail | undefined }) {
   if (!p) return <Skeleton className="h-60" />
-  const d = 'charts' in p ? p : undefined
   return (
     <div className="flex flex-col gap-6">
-      {/* 3 huge metrics */}
-      <div className="grid grid-cols-3 gap-3">
+      {/* key numbers — static */}
+      <div className="grid grid-cols-3 gap-2">
         {p.metrics.slice(0, 3).map((m) => (
-          <div key={m.label} className="rounded-[18px] border border-white/[0.06] bg-white/[0.03] p-3.5">
-            <BigMetric m={m} size={p.metrics.length > 2 ? 30 : 36} />
+          <div key={m.label} className="well p-3">
+            <BigMetric m={m} size={24} className="[&>div:first-child]:flex-wrap [&>div:first-child]:gap-x-1 [&>div:first-child]:gap-y-0.5" />
           </div>
         ))}
       </div>
 
-      {/* main chart */}
-      {d?.charts?.[0] ? (
-        <div className="rounded-[20px] border border-white/[0.06] bg-white/[0.025] p-4">
-          <Chart spec={d.charts[0]} height={210} />
+      {detail?.charts?.[0] ? (
+        <div className="rounded-lg border border-line p-4">
+          <Chart spec={detail.charts[0]} height={200} />
         </div>
-      ) : !detailLoaded ? (
-        <Skeleton className="h-[260px]" />
+      ) : !detail ? (
+        <Skeleton className="h-[240px]" />
       ) : null}
 
-      {/* DI receipt */}
-      {d?.receipt && (
+      {detail?.receipt && (
         <div>
-          <SectionLabel>Как ИИ пришёл к выводу</SectionLabel>
-          <ReceiptChain receipt={d.receipt} />
+          <SectionLabel>Как система пришла к выводу</SectionLabel>
+          <ReceiptChain receipt={detail.receipt} />
         </div>
       )}
 
       <div>
         <SectionLabel>Источники данных</SectionLabel>
         <SourceChips sources={p.sources} />
-        <div className="mt-3 flex items-center gap-2 font-mono text-[12.5px] text-iris-300/90">
-          <RadarIcon className="size-3.5" /> {p.detected_by}
+        <div className="mt-3 flex items-start gap-2 text-caption text-ink-45">
+          <RadarIcon className="mt-0.5 size-3.5 shrink-0" strokeWidth={STROKE} aria-hidden /> {p.detected_by}
         </div>
       </div>
     </div>

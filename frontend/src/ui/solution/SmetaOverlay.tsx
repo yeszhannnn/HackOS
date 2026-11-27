@@ -1,21 +1,22 @@
-/** Owner: UI. SMETA overlay: costs, timeline, risks, before→after, Monte Carlo, affected, analogs, decision. */
-import { useEffect, useMemo, useRef } from 'react'
+/** Owner: UI. SMETA overlay: cost, effect, payback, before→after, cost waterfall, plan, risks, Monte Carlo, affected, analogs, decision. */
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowLeft, ArrowRight, CheckCircle2, FileDown, Hammer, ShieldCheck, X } from 'lucide-react'
-import HoldButton from '@/components/reactbits/HoldButton'
-import ClickSpark, { type ClickSparkHandle } from '@/components/reactbits/ClickSpark'
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock, FileDown, ShieldCheck, X } from 'lucide-react'
 import { useApp } from '@/store/app'
+import { cn } from '@/lib/utils'
 import type { ChartSpec, Metric, RiskItem, SolutionDetail } from '@/types/contracts'
 import { useSolution } from '../data'
 import { useUI } from '../uiStore'
 import { useT } from '../i18n'
 import Chart from '../charts/Chart'
-import { BigMetric, Btn, EmptyState, SectionLabel, Skeleton, Thinking, ToneDot } from '../primitives'
-import { fmtKzt, fmtNum, kztParts } from '../format'
-import { TONE, alpha } from '../tokens'
+import { BigMetric, Btn, EmptyState, IconBtn, SectionLabel, Skeleton, Thinking } from '../primitives'
+import { fmtKzt, fmtNum, kztParts, plural } from '../format'
+import { STROKE } from '../tokens'
 import { closeSmeta } from '../flow'
 import { SourceChips } from '../problem/ReceiptChain'
-import Counter from '@/components/reactbits/Counter'
+import { BASE, EDGE, PANEL_TOP, SLIDE } from '../shell/layout'
+
+const HOLD_MS = 1400
 
 export default function SmetaOverlay() {
   const t = useT()
@@ -35,30 +36,28 @@ export default function SmetaOverlay() {
     <motion.section
       role="dialog"
       aria-label="Смета решения"
-      initial={{ x: 80, opacity: 0, filter: 'blur(10px)' }}
-      animate={{ x: 0, opacity: 1, filter: 'blur(0px)' }}
-      exit={{ x: 80, opacity: 0, filter: 'blur(10px)', transition: { duration: 0.3 } }}
-      transition={{ type: 'spring', stiffness: 200, damping: 30 }}
-      className="glass-strong pointer-events-auto absolute bottom-4 right-4 top-[92px] z-40 flex w-[min(820px,calc(100vw-120px))] flex-col overflow-hidden !rounded-[30px] shadow-glow-mint"
+      initial={{ x: 32, opacity: 0 }}
+      animate={{ x: 0, opacity: 1 }}
+      exit={{ x: 32, opacity: 0, transition: { duration: 0.16 } }}
+      transition={SLIDE}
+      className="surface pointer-events-auto absolute z-40 flex flex-col overflow-hidden"
+      style={{ right: EDGE, top: PANEL_TOP, bottom: EDGE, width: 'min(760px, calc(100vw - 480px))', minWidth: 640 }}
     >
-      <div aria-hidden className="pointer-events-none absolute -left-20 -top-28 size-80 rounded-full bg-gold-400/10 blur-3xl" />
-      <header className="relative flex items-center gap-2 px-4 pt-4">
-        <Btn icon={ArrowLeft} variant="ghost" size="sm" onClick={closeSmeta}>
+      <header className="flex shrink-0 items-center gap-2 px-3 pt-3">
+        <Btn icon={ArrowLeft} variant="ghost" onClick={closeSmeta} className="px-3">
           К решениям
         </Btn>
         <div className="flex-1" />
-        <span className="flex items-center gap-2 rounded-full bg-mint-400/10 px-3 py-1.5 text-[13px] font-medium text-mint-300">
-          <ToneDot tone="success" pulse /> Строим на карте
+        <span className="flex h-8 items-center gap-2 rounded-full bg-green-tint px-3 text-caption font-semibold text-green-ink">
+          <span className="size-2 rounded-full bg-green" /> Строим на карте
         </span>
-        <button onClick={closeSmeta} aria-label={t('close')} className="flex size-11 items-center justify-center rounded-full text-ink-300 hover:bg-white/10 hover:text-ink-50">
-          <X className="size-5" />
-        </button>
+        <IconBtn icon={X} label={t('close')} onClick={closeSmeta} />
       </header>
 
-      <div className="scroll-soft relative min-h-0 flex-1 overflow-y-auto px-6 pb-32 pt-2" data-lenis-prevent>
+      <div className="scroll-thin relative min-h-0 flex-1 overflow-y-auto px-6 pb-8 pt-3" data-lenis-prevent>
         {!s && !error && (
           <div className="flex flex-col gap-4 pt-2">
-            <Thinking>ИИ собирает смету по реальным проектам-аналогам…</Thinking>
+            <Thinking>Собираю смету по реальным проектам-аналогам…</Thinking>
             <Skeleton className="h-24" />
             <div className="grid grid-cols-2 gap-4">
               <Skeleton className="h-64" />
@@ -71,10 +70,8 @@ export default function SmetaOverlay() {
       </div>
 
       {s && (
-        <footer className="pointer-events-none absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,transparent,rgba(6,13,18,.95)_38%)] px-6 pb-5 pt-12">
-          <div className="pointer-events-auto flex items-center justify-between gap-4">
-            <Decision s={s} accepted={accepted} />
-          </div>
+        <footer className="flex shrink-0 items-center gap-4 border-t border-line px-6 py-4">
+          <Decision s={s} accepted={accepted} />
         </footer>
       )}
     </motion.section>
@@ -83,63 +80,93 @@ export default function SmetaOverlay() {
 
 function Decision({ s, accepted }: { s: SolutionDetail; accepted: boolean }) {
   const t = useT()
-  const spark = useRef<ClickSparkHandle>(null)
   return (
-    <ClickSpark
-      ref={spark}
-      sparkColor={['#5cf2c2', '#3cc8f0', '#f5c451', '#9b8cff']}
-      sparkCount={22}
-      sparkRadius={130}
-      sparkSize={18}
-      duration={900}
-      shape="star"
-      glow={1}
-      ring
-      className="!h-auto"
-      disabled
+    <AnimatePresence mode="wait" initial={false}>
+      {!accepted ? (
+        <motion.div key="hold" exit={{ opacity: 0, transition: { duration: 0.12 } }} className="flex w-full items-center gap-4">
+          <HoldToConfirm label={t('accept')} onDone={() => useUI.getState().accept(s.id)} />
+          <span className="max-w-[44ch] text-caption text-ink-45">Удерживайте кнопку полторы секунды — так решение не примется случайно.</span>
+        </motion.div>
+      ) : (
+        <motion.div key="done" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={BASE} className="flex w-full flex-wrap items-center gap-3">
+          <span className="flex h-12 items-center gap-2 rounded-full bg-green-tint px-5 text-label text-green-ink">
+            <CheckCircle2 className="size-[18px] text-green" strokeWidth={STROKE} aria-hidden /> {t('accepted')}
+          </span>
+          <Btn variant="primary" size="lg" icon={FileDown} onClick={() => useUI.getState().setReportOpen(true)}>
+            {t('report')}
+          </Btn>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+/** Press and hold: a green fill sweeps across the pill; releasing early rolls it back. Keyboard: hold Space/Enter. */
+function HoldToConfirm({ label, onDone }: { label: string; onDone: () => void }) {
+  const [holding, setHolding] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const start = () => {
+    if (timer.current) return
+    setHolding(true)
+    timer.current = setTimeout(() => {
+      timer.current = null
+      onDone()
+    }, HOLD_MS)
+  }
+  const cancel = () => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = null
+    setHolding(false)
+  }
+  useEffect(() => cancel, [])
+
+  const content = (
+    <>
+      <ShieldCheck className="size-[18px] shrink-0" strokeWidth={STROKE} aria-hidden />
+      {label}
+    </>
+  )
+  return (
+    <button
+      type="button"
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture?.(e.pointerId)
+        start()
+      }}
+      onPointerUp={cancel}
+      onPointerCancel={cancel}
+      onPointerLeave={cancel}
+      onKeyDown={(e) => {
+        if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+          e.preventDefault()
+          start()
+        }
+      }}
+      onKeyUp={(e) => (e.key === ' ' || e.key === 'Enter') && cancel()}
+      onContextMenu={(e) => e.preventDefault()}
+      aria-label={label}
+      className="relative h-12 shrink-0 select-none overflow-hidden rounded-full border border-green-line bg-green-tint text-label text-green-ink"
+      style={{ touchAction: 'none' }}
     >
-      <AnimatePresence mode="wait" initial={false}>
-        {!accepted ? (
-          <motion.div key="hold" exit={{ opacity: 0, scale: 0.96 }} className="flex items-center gap-4">
-            <HoldButton
-              size="lg"
-              holdTime={1400}
-              radius={20}
-              backgroundColor="rgba(92,242,194,.12)"
-              fillColor="linear-gradient(120deg,#9bf8d9,#5cf2c2 45%,#3cc8f0)"
-              textColor="#9bf8d9"
-              fillTextColor="#03231a"
-              icon={<ShieldCheck className="size-5" />}
-              doneIcon={<CheckCircle2 className="size-5" />}
-              doneLabel={t('accepted')}
-              resetAfter={0}
-              className="!h-14 !px-7 !text-[17px] ring-1 ring-mint-400/35"
-              onHold={() => {
-                spark.current?.spark()
-                setTimeout(() => useUI.getState().accept(s.id), 700)
-              }}
-            >
-              {t('accept')}
-            </HoldButton>
-            <span className="max-w-[26ch] text-[14px] leading-snug text-ink-300">Удерживайте кнопку 1,5 секунды — так решение не примется случайно.</span>
-          </motion.div>
-        ) : (
-          <motion.div key="done" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex flex-wrap items-center gap-3">
-            <span className="flex h-14 items-center gap-2 rounded-[20px] bg-mint-400/15 px-5 text-[17px] font-semibold text-mint-300 ring-1 ring-mint-400/40">
-              <CheckCircle2 className="size-5" /> {t('accepted')}
-            </span>
-            <Btn variant="primary" size="lg" icon={FileDown} magnetic onClick={() => useUI.getState().setReportOpen(true)}>
-              {t('report')}
-            </Btn>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </ClickSpark>
+      <span className="flex h-full items-center gap-2 px-6">{content}</span>
+      {/* the fill: same content in white on green, revealed left → right */}
+      <span
+        aria-hidden
+        className="absolute inset-0 flex items-center gap-2 bg-green px-6 text-card"
+        style={{
+          clipPath: holding ? 'inset(0 0 0 0)' : 'inset(0 100% 0 0)',
+          transition: `clip-path ${holding ? HOLD_MS : 200}ms ${holding ? 'linear' : 'var(--ease-out)'}`,
+        }}
+      >
+        {content}
+      </span>
+    </button>
   )
 }
 
 function Body({ s }: { s: SolutionDetail }) {
   const k = kztParts(s.capex_kzt)
+  const capex = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: k.decimals }).format(k.value)
   const costSpec: ChartSpec = useMemo(
     () => ({
       kind: 'waterfall',
@@ -161,38 +188,51 @@ function Body({ s }: { s: SolutionDetail }) {
   )
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-7">
       <div>
-        <div className="text-[13px] font-semibold uppercase tracking-[0.14em] text-gold-400">Смета и план</div>
-        <h2 className="mt-1 font-display text-[26px] font-semibold leading-tight tracking-tight text-ink-50">{s.title}</h2>
-        <p className="mt-1.5 max-w-[60ch] text-[16px] leading-snug text-ink-200">{s.summary}</p>
+        <div className="text-label text-ink-45">Смета и план</div>
+        <h2 className="mt-1 text-h1 text-ink">{s.title}</h2>
+        <p className="mt-2 max-w-[64ch] text-body text-ink-70">{s.summary}</p>
       </div>
 
-      {/* hero numbers */}
-      <div className="grid grid-cols-4 gap-3">
-        <div className="col-span-2 rounded-[20px] border border-gold-400/20 bg-gold-400/[0.06] p-4">
-          <div className="text-[13px] text-ink-300">Стоимость (CAPEX)</div>
-          <div className="mt-1 flex items-baseline gap-2 text-gold-400">
-            <Counter value={k.value} decimals={k.decimals} locale="ru-RU" fontSize={44} fontWeight={600} textColor="#f5c451" className="leading-none [text-shadow:0_0_28px_rgba(245,196,81,.45)]" />
-            <span className="text-[18px] font-medium">{k.unit}</span>
+      {/* hero numbers — static */}
+      <div className="flex flex-col gap-3">
+        <div className="well flex flex-wrap items-end justify-between gap-x-6 gap-y-2 p-5">
+          <div>
+            <div className="text-label text-ink-70">Стоимость (CAPEX)</div>
+            <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
+              <span className="tabular text-display text-ink">{capex}</span>
+              <span className="text-h2 text-ink-70">{k.unit}</span>
+            </div>
           </div>
-          {s.opex_kzt_year != null && <div className="mt-1.5 text-[14px] text-ink-300">+ {fmtKzt(s.opex_kzt_year)} в год на содержание</div>}
+          {s.opex_kzt_year != null && (
+            <div className="pb-1 text-right text-caption text-ink-70">
+              + <b className="font-semibold text-ink">{fmtKzt(s.opex_kzt_year)}</b> в год
+              <br />
+              на содержание
+            </div>
+          )}
         </div>
-        <div className="rounded-[20px] border border-mint-400/20 bg-mint-400/[0.06] p-4">
-          <div className="text-[13px] text-ink-300">Эффект</div>
-          <div className="mt-1.5 text-[19px] font-semibold leading-tight text-mint-400">{s.effect_text}</div>
-        </div>
-        <div className="rounded-[20px] border border-white/[0.07] bg-white/[0.03] p-4">
-          <div className="text-[13px] text-ink-300">Окупаемость</div>
-          <div className="mt-1.5 text-[19px] font-semibold text-ink-50">{s.payback_years != null ? `${fmtNum(s.payback_years)} лет` : '—'}</div>
+        <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-3">
+          <div className="rounded-lg border border-green-line bg-green-tint p-4">
+            <div className="text-caption text-green-ink">Эффект</div>
+            <div className="mt-1 text-body font-semibold text-green-ink">{s.effect_text}</div>
+          </div>
+          <div className="well flex flex-col justify-center p-4">
+            <div className="flex items-center gap-1.5 text-caption text-ink-70">
+              <Clock className="size-3.5" strokeWidth={STROKE} aria-hidden /> Окупаемость
+            </div>
+            <div className="tabular mt-1 text-h1 text-ink">
+              {s.payback_years != null ? `${fmtNum(s.payback_years)} ${plural(Math.round(s.payback_years), 'год', 'года', 'лет')}` : '—'}
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* before → after */}
       {s.before_after.length > 0 && (
         <div>
-          <SectionLabel tone="success">Что изменится</SectionLabel>
-          <div className="grid grid-cols-3 gap-3">
+          <SectionLabel>Что изменится</SectionLabel>
+          <div className="flex flex-col divide-y divide-line rounded-lg border border-line">
             {s.before_after.map((m) => (
               <BeforeAfter key={m.label} m={m} />
             ))}
@@ -200,44 +240,49 @@ function Body({ s }: { s: SolutionDetail }) {
         </div>
       )}
 
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4">
-        <Card className="col-span-2">
-          <Chart spec={costSpec} height={230} />
-        </Card>
+      <Card>
+        <Chart spec={costSpec} height={230} />
+      </Card>
+
+      <div className="grid grid-cols-2 gap-4">
         <Card>
           <SectionLabel>План работ</SectionLabel>
           <Gantt items={s.timeline} />
         </Card>
         <Card>
-          <SectionLabel>Риски</SectionLabel>
-          <RiskMatrix risks={s.risks} />
+          <SectionLabel>Риски и что делаем</SectionLabel>
+          <Risks risks={s.risks} />
         </Card>
-        {mcSpec && mc && (
-          <Card className="col-span-2">
-            <Chart
-              spec={mcSpec}
-              height={190}
-              marks={[
-                { value: mc.p10, label: `p10 ${fmtNum(mc.p10, 1)}`, tone: 'neutral' },
-                { value: mc.p50, label: `p50 ${fmtNum(mc.p50, 1)}`, tone: 'money' },
-                { value: mc.p90, label: `p90 ${fmtNum(mc.p90, 1)}`, tone: 'neutral' },
-              ]}
-            />
-            <div className="mt-2 rounded-[14px] bg-white/[0.03] px-3.5 py-2.5 text-[15px] text-ink-200">
-              С вероятностью 80% стоимость будет от <b className="text-gold-300">{fmtNum(mc.p10, 1)}</b> до{' '}
-              <b className="text-gold-300">{fmtNum(mc.p90, 1)} {mc.unit}</b>, скорее всего — <b className="text-gold-400">{fmtNum(mc.p50, 1)} {mc.unit}</b>.
-            </div>
-          </Card>
-        )}
       </div>
+
+      {mcSpec && mc && (
+        <Card>
+          <Chart
+            spec={mcSpec}
+            height={190}
+            marks={[
+              { value: mc.p10, label: `p10 ${fmtNum(mc.p10, 1)}`, tone: 'neutral' },
+              { value: mc.p50, label: `p50 ${fmtNum(mc.p50, 1)}`, tone: 'money' },
+              { value: mc.p90, label: `p90 ${fmtNum(mc.p90, 1)}`, tone: 'neutral' },
+            ]}
+          />
+          <div className="well mt-3 px-4 py-3 text-body text-ink-70">
+            С вероятностью 80% стоимость будет от <b className="font-semibold text-ink">{fmtNum(mc.p10, 1)}</b> до{' '}
+            <b className="font-semibold text-ink">
+              {fmtNum(mc.p90, 1)} {mc.unit}
+            </b>
+            , скорее всего — <b className="font-semibold text-ink">{fmtNum(mc.p50, 1)} {mc.unit}</b>.
+          </div>
+        </Card>
+      )}
 
       {s.affected.length > 0 && (
         <div>
           <SectionLabel>Кого это касается</SectionLabel>
           <div className="grid grid-cols-3 gap-3">
             {s.affected.map((m) => (
-              <div key={m.label} className="rounded-[18px] border border-white/[0.06] bg-white/[0.03] p-3.5">
-                <BigMetric m={m} size={30} />
+              <div key={m.label} className="well p-4">
+                <BigMetric m={m} size={28} className="[&>div:first-child]:flex-wrap" />
               </div>
             ))}
           </div>
@@ -246,7 +291,7 @@ function Body({ s }: { s: SolutionDetail }) {
 
       {s.analogs.length > 0 && (
         <div>
-          <SectionLabel tone="data">Реальные проекты-аналоги (откуда цены)</SectionLabel>
+          <SectionLabel>Реальные проекты-аналоги (откуда цены)</SectionLabel>
           <SourceChips sources={s.analogs} />
         </div>
       )}
@@ -254,16 +299,8 @@ function Body({ s }: { s: SolutionDetail }) {
   )
 }
 
-const Card = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => (
-  <motion.div
-    initial={{ opacity: 0, y: 14 }}
-    whileInView={{ opacity: 1, y: 0 }}
-    viewport={{ once: true }}
-    transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-    className={`min-w-0 rounded-[22px] border border-white/[0.06] bg-white/[0.025] p-4 ${className}`}
-  >
-    {children}
-  </motion.div>
+const Card = ({ children, className }: { children: React.ReactNode; className?: string }) => (
+  <div className={cn('min-w-0 rounded-lg border border-line bg-card p-4', className)}>{children}</div>
 )
 
 function BeforeAfter({ m }: { m: Metric }) {
@@ -271,20 +308,25 @@ function BeforeAfter({ m }: { m: Metric }) {
   const before = m.delta != null && m.delta > -1 ? after / (1 + m.delta) : null
   const good = (m.delta ?? 0) < 0
   return (
-    <div className="rounded-[18px] border border-white/[0.06] bg-white/[0.03] p-3.5">
-      <div className="text-[14px] text-ink-300">{m.label}</div>
-      <div className="mt-1.5 flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+      <div className="min-w-[180px] flex-1 text-body text-ink-70">{m.label}</div>
+      <div className="flex items-baseline gap-2">
         {before != null && after !== 0 && (
           <>
-            <span className="tabular text-[19px] text-coral-300/80 line-through decoration-coral-400/50">{fmtNum(before)}</span>
-            <ArrowRight className="size-4 text-ink-400" />
+            <span className="tabular text-body text-ink-45">{fmtNum(before)}</span>
+            <ArrowRight className="size-4 self-center text-ink-45" strokeWidth={STROKE} aria-hidden />
           </>
         )}
-        {after !== 0 && <span className="tabular text-[24px] font-semibold text-mint-400 [text-shadow:0_0_18px_rgba(92,242,194,.4)]">{fmtNum(after)}</span>}
-        {m.unit && after !== 0 && <span className="text-[13px] text-ink-300">{m.unit}</span>}
+        {after !== 0 && <span className="tabular text-h2 font-bold text-ink">{fmtNum(after)}</span>}
+        {m.unit && after !== 0 && <span className="text-caption text-ink-70">{m.unit}</span>}
       </div>
       {m.delta != null && (
-        <span className={`mt-1.5 inline-flex rounded-full px-2 py-0.5 text-[13px] font-semibold ${good ? 'bg-mint-400/12 text-mint-300' : 'bg-coral-400/12 text-coral-300'}`}>
+        <span
+          className={cn(
+            'tabular inline-flex h-6 items-center rounded-full px-2.5 text-caption font-semibold',
+            good ? 'bg-green-tint text-green-ink' : 'bg-paper text-ink',
+          )}
+        >
           {m.delta > 0 ? '+' : '−'}
           {Math.round(Math.abs(m.delta) * 100)}%
         </span>
@@ -294,34 +336,26 @@ function BeforeAfter({ m }: { m: Metric }) {
 }
 
 function Gantt({ items }: { items: SolutionDetail['timeline'] }) {
-  if (!items.length) return <div className="text-ink-300">—</div>
+  if (!items.length) return <div className="text-body text-ink-45">—</div>
   const end = Math.max(...items.map((i) => i.start_month + i.months))
   const years = Math.ceil(end / 12)
   return (
-    <div className="flex flex-col gap-2.5">
-      {items.map((it, i) => (
-        <div key={it.phase} className="flex flex-col gap-1">
-          <div className="flex items-baseline justify-between text-[14px]">
-            <span className="text-ink-100">{it.phase}</span>
-            <span className="tabular text-[12.5px] text-ink-400">{it.months} мес</span>
+    <div className="flex flex-col gap-3">
+      {items.map((it) => (
+        <div key={it.phase} className="flex flex-col gap-1.5">
+          <div className="flex items-baseline justify-between gap-3 text-[15px] leading-[20px]">
+            <span className="text-ink">{it.phase}</span>
+            <span className="tabular shrink-0 text-caption text-ink-45">{it.months} мес</span>
           </div>
-          <div className="relative h-3 rounded-full bg-white/[0.05]">
-            <motion.div
-              className="absolute top-0 h-full rounded-full"
-              style={{
-                left: `${(it.start_month / end) * 100}%`,
-                background: `linear-gradient(90deg, ${alpha(TONE.data, 0.6)}, ${TONE.success})`,
-                boxShadow: `0 0 12px ${alpha(TONE.success, 0.45)}`,
-              }}
-              initial={{ width: 0 }}
-              whileInView={{ width: `${(it.months / end) * 100}%` }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.15 + i * 0.15, duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+          <div className="relative h-2 rounded-full bg-line">
+            <div
+              className="absolute top-0 h-full rounded-full bg-green"
+              style={{ left: `${(it.start_month / end) * 100}%`, width: `${Math.max(1.5, (it.months / end) * 100)}%` }}
             />
           </div>
         </div>
       ))}
-      <div className="mt-1 flex justify-between font-mono text-[11.5px] text-ink-400">
+      <div className="mt-0.5 flex justify-between text-caption text-ink-45">
         {Array.from({ length: years + 1 }, (_, y) => (
           <span key={y}>{y === 0 ? 'старт' : `${y} г`}</span>
         ))}
@@ -330,57 +364,23 @@ function Gantt({ items }: { items: SolutionDetail['timeline'] }) {
   )
 }
 
-function RiskMatrix({ risks }: { risks: RiskItem[] }) {
-  const impacts: RiskItem['impact'][] = ['high', 'medium', 'low']
-  const probBin = (p: number) => (p < 0.34 ? 0 : p < 0.67 ? 1 : 2)
-  const impLabel = { high: 'сильно', medium: 'средне', low: 'слабо' }
-  const cellTone = (pi: number, ii: number) => {
-    const score = pi + (2 - ii)
-    return score >= 3 ? TONE.danger : score === 2 ? TONE.warning : TONE.success
-  }
+const IMPACT = { high: 'сильное', medium: 'среднее', low: 'слабое' } as const
+
+function Risks({ risks }: { risks: RiskItem[] }) {
+  if (!risks.length) return <div className="text-body text-ink-45">Существенных рисков не найдено.</div>
+  const sorted = [...risks].sort((a, b) => b.probability - a.probability)
   return (
-    <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-[52px_repeat(3,minmax(0,1fr))] gap-1.5">
-        {impacts.map((imp, ii) => (
-          <div key={imp} className="contents">
-            <div className="flex items-center text-[12px] text-ink-400">{impLabel[imp]}</div>
-            {[0, 1, 2].map((pi) => {
-              const c = cellTone(pi, ii)
-              const here = risks.filter((r) => r.impact === imp && probBin(r.probability) === pi)
-              return (
-                <div key={pi} className="flex min-h-[46px] flex-col gap-1 rounded-[10px] p-1" style={{ background: alpha(c, 0.07), boxShadow: `inset 0 0 0 1px ${alpha(c, 0.14)}` }}>
-                  {here.map((r) => (
-                    <span
-                      key={r.name}
-                      title={`${r.name} · вероятность ${Math.round(r.probability * 100)}% · что делаем: ${r.mitigation}`}
-                      className="truncate rounded-md px-1.5 py-1 text-[11.5px] font-medium leading-tight"
-                      style={{ color: c, background: alpha(c, 0.14) }}
-                    >
-                      {r.name}
-                    </span>
-                  ))}
-                </div>
-              )
-            })}
+    <ul className="flex flex-col gap-3">
+      {sorted.map((r) => (
+        <li key={r.name} className="flex flex-col gap-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-[15px] font-semibold leading-[20px] text-ink">{r.name}</span>
+            <span className="tabular shrink-0 text-caption text-ink-45">{Math.round(r.probability * 100)}%</span>
           </div>
-        ))}
-        <div />
-        {['редко', 'иногда', 'часто'].map((l) => (
-          <div key={l} className="text-center text-[12px] text-ink-400">
-            {l}
-          </div>
-        ))}
-      </div>
-      <ul className="mt-1 flex flex-col gap-1 text-[13.5px] text-ink-300">
-        {risks.slice(0, 3).map((r) => (
-          <li key={r.name} className="flex gap-1.5">
-            <Hammer className="mt-0.5 size-3.5 shrink-0 text-mint-400" />
-            <span>
-              <span className="text-ink-100">{r.name}:</span> {r.mitigation}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
+          <div className="text-caption text-ink-45">влияние {IMPACT[r.impact]}</div>
+          {r.mitigation && <div className="text-caption text-ink-70">{r.mitigation}</div>}
+        </li>
+      ))}
+    </ul>
   )
 }
