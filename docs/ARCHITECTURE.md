@@ -17,7 +17,7 @@ The pipeline is visible everywhere in the product:
 | Layer | Tech | Why |
 |---|---|---|
 | 3D map | CesiumJS 1.147 + resium | A true globe with one camera from Earth to street; particles, water, post-processing. No keys needed (ESRI imagery + Terrarium terrain). |
-| UI | React 19 + TS + Tailwind v4 + motion + Lenis | Components from react-bits, magicui, motion-primitives and prompt-kit (installed through the shadcn registry, see `frontend/components.json`). |
+| UI | React 19 + TS + Tailwind v4 + motion | Own token-based primitives (`ui/primitives.tsx`), design system in `design/DESIGN_SYSTEM.md`: two colours, Golos Text, rounded geometry, short motion. Chat auto-scroll from prompt-kit. |
 | Charts | ECharts 6 | Sankey, waterfall, heatmap and gauge all in one library. |
 | API | FastAPI (Python 3.13) | Python is the natural language for data science: pandas, scipy, statsmodels. |
 | DB | PostgreSQL 16 + PostGIS 3.4 | Geodata and time series in one place. The read-only role `qala_reader` serves the AI agent. |
@@ -42,7 +42,7 @@ frontend/src/
   lib/api.ts             (lead)   typed API client + SSE reader
   map/**                 VFX      Cesium viewer, layers, effects, scene action executor
   ui/**, App.tsx         UI       shell, screens, popups, charts adapter, design system usage
-  components/{reactbits,magicui,motion-primitives,prompt-kit,ui}/**  UI (installed library code)
+  components/prompt-kit/**  UI (chat auto-scroll container)
   agent/**               AGENT    chat panel UI
 ```
 
@@ -51,7 +51,7 @@ frontend/src/
 - **No fabricated data.** Every number in the product is either fetched/parsed from a real source, computed by a documented model, or explicitly marked `is_estimate: true` with its method. Cost estimates come from `core.cost_analogs`, which holds real projects with URLs.
 - **Offline-first demo.** Every network parser writes to `backend/data/snapshot/`. The loader can rebuild the DB from the snapshot with no internet. The frontend must survive a dead API by showing graceful empty states, not white screens.
 - **Security:** secrets only in `.env`; the agent uses the read-only DB role, a SELECT-only SQL guard, tool allow-list and rate limiting; parameterised SQL everywhere.
-- **Performance:** at most one heavy WebGL effect besides Cesium may be mounted at a time. Unmount full-screen shader backgrounds before the city view. No per-instance WebGL components in lists.
+- **Performance:** Cesium is the only WebGL context. No shader backgrounds, no animated numbers or charts; Cesium and ECharts ship as separate cached chunks.
 - **Language:** product UI is Russian (Kazakh labels where cheap). Plain words first, numbers second. Grandma test: one main action per screen, icon + text buttons, ≥44 px targets, ≥16 px text.
 - **Do not commit.** The lead commits and pushes after each feature.
 

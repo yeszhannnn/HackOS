@@ -125,7 +125,7 @@ frontend (React 19 + TS + Vite)            backend (FastAPI, Python 3.13)       
 ---
 
 ## Библиотеки
-- **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS v4, CesiumJS 1.147 + resium, ECharts 6, motion (Framer Motion), Lenis, zustand, Radix UI, lucide / hugeicons. Компоненты из [React Bits](https://reactbits.dev) (MIT + Commons Clause), [Magic UI](https://magicui.design) (MIT), [motion-primitives](https://motion-primitives.com) (MIT), [prompt-kit](https://www.prompt-kit.com) (MIT) установлены через shadcn registry. Шрифты: Inter, Unbounded, JetBrains Mono.
+- **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS v4, CesiumJS 1.147 + resium, ECharts 6, motion (Framer Motion), zustand, lucide-react, use-stick-to-bottom (автопрокрутка чата из [prompt-kit](https://www.prompt-kit.com), MIT). Шрифт: Golos Text. Дизайн-система и её правила: [`design/DESIGN_SYSTEM.md`](design/DESIGN_SYSTEM.md), скриншоты экранов: [`design/screens/`](design/screens/).
 - **Backend:** FastAPI, psycopg 3, pandas, NumPy, SciPy, statsmodels, shapely, pdfplumber, BeautifulSoup, OpenAI Python SDK, s3fs/omfiles, pytest.
 - **БД:** PostgreSQL 16, PostGIS 3.4.
 
