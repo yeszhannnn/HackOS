@@ -204,11 +204,14 @@ CREATE TABLE IF NOT EXISTS core.nmu_events (
 );
 
 -- ───────────── least-privilege role for the AI agent's SQL tool
+-- (cloud: the password is replaced from READER_PASSWORD by the bootstrap; weak-password policies are tolerated here)
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'qala_reader') THEN
     CREATE ROLE qala_reader LOGIN PASSWORD 'qala_reader';
   END IF;
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'qala_reader not created here: %', SQLERRM;
 END $$;
 GRANT USAGE ON SCHEMA core, mart TO qala_reader;
 GRANT SELECT ON ALL TABLES IN SCHEMA core, mart TO qala_reader;

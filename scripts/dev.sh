@@ -6,7 +6,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 if command -v service >/dev/null && ! pg_isready -q -h localhost; then service postgresql start; fi
 
 cd "$ROOT/backend"
-[ -d .venv ] || { python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt; }
+[ -d .venv ] || { python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt -r requirements-dev.txt; }
 [ -f .env ] || cp .env.example .env
 .venv/bin/python -m app.etl.load_snapshot
 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 &

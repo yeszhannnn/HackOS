@@ -7,7 +7,7 @@ from psycopg_pool import ConnectionPool
 
 from app.config import settings
 
-pool = ConnectionPool(settings.database_url, min_size=1, max_size=10, open=False, kwargs={"row_factory": dict_row})
+pool = ConnectionPool(settings.database_url, min_size=1, max_size=10, open=False, kwargs={"row_factory": dict_row, "prepare_threshold": None})
 
 
 def open_pool() -> None:

@@ -87,7 +87,7 @@ class Ctx:
 
 # ───────────────────────────── DB
 def connect(autocommit: bool = True) -> psycopg.Connection:
-    return psycopg.connect(settings.database_url, autocommit=autocommit)
+    return psycopg.connect(settings.database_url, autocommit=autocommit, prepare_threshold=None)
 
 
 def register_source(c: psycopg.Connection, s: Source) -> None:
