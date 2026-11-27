@@ -33,8 +33,8 @@ export default function Intro() {
     >
       {/* living background: CSS aurora blobs + Galaxy stars (one WebGL) + film grain (2D) */}
       <div aria-hidden className="qala-aurora absolute inset-0" />
+      <div className="absolute inset-0">
       <Galaxy
-        className="absolute inset-0"
         transparent
         density={0.9}
         starSpeed={0.35}
@@ -49,6 +49,7 @@ export default function Intro() {
         starColors={['#9bf8d9', '#8ee3fb', '#c6bcff', '#ffffff']}
         dpr={1}
       />
+      </div>
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,rgba(3,7,10,.85)_85%)]" />
       <Noise opacity={0.05} fps={12} blendMode="overlay" className="pointer-events-none absolute inset-0" />
 
