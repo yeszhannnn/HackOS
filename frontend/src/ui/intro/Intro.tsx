@@ -1,12 +1,10 @@
-/** Owner: UI. INTRO — calm, centred on paper. Static numbers from /api/overview, one insight, two actions, the pipeline. */
+/** Owner: UI. Welcome screen and entry points to the city and guided tour. */
 import { motion } from 'motion/react'
 import { ArrowRight, Database, Lightbulb, Play, Radar } from 'lucide-react'
 import { useApp } from '@/store/app'
 import Logo from '../Logo'
-import { useOverview } from '../data'
 import { useT } from '../i18n'
-import { Btn, Skeleton } from '../primitives'
-import { numParts, plural } from '../format'
+import { Btn } from '../primitives'
 import { openCity } from '../flow'
 import { startAutopilot } from '../autopilot'
 import { STROKE } from '../tokens'
@@ -16,26 +14,12 @@ import { EASE_OUT } from '../shell/layout'
 const rise = (i: number) => ({
   initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0 },
-  transition: { delay: 0.08 + Math.min(i, 6) * 0.04, duration: 0.18, ease: EASE_OUT },
+  transition: { delay: 0.08 + i * 0.04, duration: 0.18, ease: EASE_OUT },
 })
-
-const fmt = (v: number) => {
-  const p = numParts(v)
-  return `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: p.decimals }).format(p.value)}${p.suffix}`
-}
-
-/** the overview headline repeats the stat cards ("Собрано N строк из M источников; …") — keep only the finding */
-function insight(h: string) {
-  const parts = h.split(/;\s*/)
-  const rest = /^(Собрано|Жиналды)/i.test(parts[0]) && parts.length > 1 ? parts.slice(1).join('; ') : h
-  return rest.charAt(0).toUpperCase() + rest.slice(1)
-}
 
 export default function Intro() {
   const t = useT()
-  const lang = useApp((s) => s.lang)
-  const ov = useOverview()
-  const kk = lang === 'kk'
+  const kk = useApp((s) => s.lang === 'kk')
 
   return (
     <motion.section
@@ -58,36 +42,7 @@ export default function Intro() {
           {t('tagline')}
         </motion.p>
 
-        {/* numbers from /api/overview — static, never invented */}
-        <motion.div {...rise(3)} className="mt-8 grid w-full max-w-[720px] grid-cols-3 gap-2 sm:mt-10 sm:gap-3">
-          {ov.data ? (
-            <>
-              <Stat value={ov.data.sources} label={kk ? t('sources') : plural(ov.data.sources, 'источник данных', 'источника данных', 'источников данных')} />
-              <Stat value={ov.data.rows} label={t('rows')} />
-              <Stat value={ov.data.problems} label={kk ? t('problemsFound') : `${plural(ov.data.problems, 'проблема найдена', 'проблемы найдены', 'проблем найдено')} алгоритмом`} />
-            </>
-          ) : ov.error ? (
-            <div className="col-span-3 rounded-lg border border-line bg-card px-5 py-4 text-body text-ink-70">
-              {t('noApi')} — карта и помощник всё равно доступны
-            </div>
-          ) : (
-            [0, 1, 2].map((i) => <Skeleton key={i} className="h-[104px] rounded-lg" />)
-          )}
-        </motion.div>
-
-        {ov.data?.headline && (
-          <motion.div {...rise(4)} className="mt-3 flex w-full max-w-[720px] items-start gap-3 rounded-lg border border-green-line bg-green-tint p-4 text-left">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-card text-green">
-              <Radar className="size-[18px]" strokeWidth={STROKE} aria-hidden />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-caption text-green-ink/75">{kk ? 'Басты қорытынды' : 'Главная находка'}</span>
-              <span className="block text-body text-green-ink">{insight(ov.data.headline)}</span>
-            </span>
-          </motion.div>
-        )}
-
-        <motion.div {...rise(5)} className="mt-8 flex w-full flex-col items-stretch justify-center gap-3 sm:mt-10 sm:flex-row">
+        <motion.div {...rise(3)} className="mt-8 flex w-full flex-col items-stretch justify-center gap-3 sm:mt-10 sm:flex-row">
           <Btn variant="primary" size="lg" iconRight={ArrowRight} onClick={() => openCity()} className="h-14 px-8 text-[16px]" data-autofocus>
             {t('openCity')}
           </Btn>
@@ -96,20 +51,11 @@ export default function Intro() {
           </Btn>
         </motion.div>
 
-        <motion.div {...rise(6)} className="mt-8 sm:mt-12">
+        <motion.div {...rise(4)} className="mt-8 sm:mt-12">
           <Pipeline kk={kk} />
         </motion.div>
       </div>
     </motion.section>
-  )
-}
-
-function Stat({ value, label }: { value: number; label: string }) {
-  return (
-    <div className="card flex flex-col items-start gap-1 px-3 py-3 text-left sm:px-5 sm:py-4">
-      <span className="tabular whitespace-nowrap text-[clamp(18px,5.5vw,30px)] leading-tight font-bold text-ink">{fmt(value)}</span>
-      <span className="text-[13px] leading-snug text-ink-70 sm:text-[15px]">{label}</span>
-    </div>
   )
 }
 
