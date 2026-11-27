@@ -19,7 +19,10 @@ from app.routers import agent, analytics, data
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    open_pool()
+    try:
+        open_pool()
+    except Exception as e:  # noqa: BLE001 — keep the API up (health, docs) even if the DB is not reachable yet
+        print("database not reachable at startup:", type(e).__name__, e)
     yield
 
 
