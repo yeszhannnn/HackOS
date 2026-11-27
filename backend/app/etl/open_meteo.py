@@ -220,10 +220,11 @@ def fetch_weather(ctx: Ctx) -> None:
     if ctx.recent:
         # demo: forecast API (if not rate-limited) else last GFS chunks from S3 — last 7 days
         try:
-            js = http_get(FC_URL, {"latitude": OSK_LAT, "longitude": OSK_LON, "hourly": ",".join(W_VARS),
+            fc_vars = {**W_VARS, "boundary_layer_height": "blh"}
+            js = http_get(FC_URL, {"latitude": OSK_LAT, "longitude": OSK_LON, "hourly": ",".join(fc_vars),
                                    "wind_speed_unit": "ms", "past_days": 7, "forecast_days": 1, "timezone": "UTC"},
                           ctx=ctx, cache=False, retries=1)
-            df = _hourly_df(js, W_VARS)
+            df = _hourly_df(js, fc_vars)
             df["model"] = "best_match"
         except RuntimeError:
             from app.etl import om_s3
@@ -268,11 +269,13 @@ def load_weather(c, ctx: Ctx) -> int:
 def fetch_forecast(ctx: Ctx) -> None:
     now = pd.Timestamp.now(tz="UTC")
     try:
-        js = http_get(FC_URL, {"latitude": OSK_LAT, "longitude": OSK_LON, "hourly": ",".join(W_VARS),
+        # boundary-layer height is a model feature of the NMU forecast — request it explicitly
+        fc_vars = {**W_VARS, "boundary_layer_height": "blh"}
+        js = http_get(FC_URL, {"latitude": OSK_LAT, "longitude": OSK_LON, "hourly": ",".join(fc_vars),
                                "wind_speed_unit": "ms", "forecast_days": 5, "timezone": "UTC"}, ctx=ctx, cache=False,
                       retries=1)
         save_payload("open_meteo_forecast", FC_URL, js)
-        raw = _hourly_df(js, W_VARS)
+        raw = _hourly_df(js, fc_vars)
         raw["model"] = "best_match"
     except RuntimeError as e:
         ctx.say("fetch", f"forecast API unavailable ({str(e)[:60]}); reading latest GFS run from s3://openmeteo")
