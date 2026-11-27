@@ -101,7 +101,7 @@ function grid(ctx: BuildCtx, hasLegend: boolean, horizontal = false): Opt {
   return {
     left: ctx.compact ? 2 : 4,
     right: ctx.compact ? 6 : horizontal ? 44 : 12,
-    top: hasLegend ? 34 : ctx.compact ? 10 : 16,
+    top: hasLegend ? 56 : ctx.compact ? 10 : 22,
     bottom: ctx.compact ? 2 : 4,
     containLabel: true,
   }
@@ -211,7 +211,7 @@ function barLike(spec: ChartSpec, ctx: BuildCtx, stacked: boolean): Opt {
   const avgLen = x.length ? x.reduce<number>((a, v) => a + String(v).length, 0) / x.length : 0
   const horizontal = !stacked && x.length > 0 && x.length <= 10 && avgLen > 9
   const lg = legend(ctx, series.length)
-  const cat = catAxis(ctx, x, horizontal ? { inverse: true, axisLabel: axisLabel(ctx, { width: 170, overflow: 'break', lineHeight: 15 }) } : {})
+  const cat = catAxis(ctx, x, horizontal ? { inverse: true, axisLabel: axisLabel(ctx, ctx.compact ? { width: 120, overflow: 'truncate', hideOverlap: false, interval: 0 } : { width: 170, overflow: 'break', lineHeight: 15, hideOverlap: false, interval: 0 }) } : {})
   const val = valAxis(ctx, spec)
   const r = ctx.compact ? 4 : 6
   return {
@@ -415,6 +415,11 @@ function wideRange(vals: number[]): boolean {
   return Math.max(...pos) / Math.min(...pos) > 30
 }
 
+function logFloor(vals: number[]): number {
+  const pos = vals.filter((v) => Number.isFinite(v) && v > 0)
+  return Math.pow(10, Math.floor(Math.log10(Math.min(...pos))))
+}
+
 function scatter(spec: ChartSpec, ctx: BuildCtx): Opt {
   const series = spec.series ?? []
   const lg = legend(ctx, series.length)
@@ -439,7 +444,7 @@ function scatter(spec: ChartSpec, ctx: BuildCtx): Opt {
       ctx,
       { ...spec, unit: undefined },
       logX
-        ? { type: 'log', logBase: 10, splitLine: { show: false }, axisLine: { show: true, lineStyle: { color: C.line } } }
+        ? { type: 'log', logBase: 10, min: logFloor(xs), splitLine: { show: false }, axisLine: { show: true, lineStyle: { color: C.line } } }
         : { scale: true, splitLine: { show: false }, axisLine: { show: true, lineStyle: { color: C.line } } },
     ),
     yAxis: valAxis(ctx, spec, { scale: true }),
@@ -616,11 +621,11 @@ function radar(spec: ChartSpec, ctx: BuildCtx): Opt {
   return {
     ...base(),
     tooltip: tooltip(ctx, { trigger: 'item' }),
-    legend: lg ? { ...lg, top: 'bottom' } : undefined,
+    legend: lg,
     radar: {
       indicator: names.map((name) => ({ name, max })),
-      radius: ctx.compact ? '56%' : '60%',
-      center: ['50%', lg ? '46%' : '52%'],
+      radius: ctx.compact ? '54%' : lg ? '52%' : '58%',
+      center: ['50%', lg ? '58%' : '52%'],
       splitNumber: 4,
       shape: 'polygon',
       axisName: { color: C.ink70, fontFamily: FONT, fontSize: ctx.compact ? 11 : 12 },

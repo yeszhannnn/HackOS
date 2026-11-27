@@ -65,7 +65,12 @@ export interface ChartProps {
 }
 
 function Chart({ spec, height, compact = false, className, marks, hideHeader }: ChartProps) {
-  const h = height ?? (compact ? 150 : 240)
+  const base = height ?? (compact ? 150 : 240)
+  // horizontal bar charts (few long category names) need a row per category
+  const xs = spec.x ?? []
+  const avgLen = xs.length ? xs.reduce<number>((acc, v) => acc + String(v).length, 0) / xs.length : 0
+  const horizontal = spec.kind === 'bar' && xs.length > 0 && xs.length <= 10 && avgLen > 9
+  const h = horizontal ? Math.max(base, xs.length * (compact ? 26 : 34) + 24) : base
   const option = useMemo(
     () => buildOption(spec, { compact, marks }),
     [spec, compact, marks],
