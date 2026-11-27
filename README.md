@@ -89,10 +89,10 @@ frontend (React 19 + TS + Vite)            backend (FastAPI, Python 3.13)       
 ## Роли участников
 | Роль (п. 3.2 Положения) | Участник | Зона ответственности в коде |
 |---|---|---|
-| UX-дизайнер | _ФИО_ | дизайн-система (`frontend/src/index.css`, `ui/tokens.ts`), экраны и сценарии (`frontend/src/ui/**`), материалы дизайна (`design/`) |
-| Frontend-разработчик | _ФИО_ | 3D-карта (`frontend/src/map/**`), чат агента (`frontend/src/agent/**`), графики (`ui/charts`) |
-| Backend-разработчик | _ФИО_ | API (`backend/app/routers`), парсеры (`backend/app/etl`), БД (`backend/db/schema.sql`), ИИ-агент (`backend/app/agent`) |
-| Эксперт предметной области | _ФИО_ | модели (`backend/app/analytics`), каталог проблем и решений (`backend/app/insights`), источники и сметы-аналоги, проверка выводов |
+| UX-дизайнер | Yeszhan Rakhatuly | дизайн-система (`frontend/src/index.css`, `ui/tokens.ts`), экраны и сценарии (`frontend/src/ui/**`), материалы дизайна (`design/`) |
+| Frontend-разработчик | Abylkhanova Aiym | 3D-карта (`frontend/src/map/**`), чат агента (`frontend/src/agent/**`), графики (`ui/charts`) |
+| Backend-разработчик | Asylbek Miras | API (`backend/app/routers`), парсеры (`backend/app/etl`), БД (`backend/db/schema.sql`), ИИ-агент (`backend/app/agent`) |
+| Эксперт предметной области | Rizabek Islam | модели (`backend/app/analytics`), каталог проблем и решений (`backend/app/insights`), источники и сметы-аналоги, проверка выводов |
 
 Шпаргалки для защиты по каждой роли лежат в [`docs/roles/`](docs/roles/).
 
