@@ -1,13 +1,12 @@
 /** Owner: 3D/VFX. Full-screen Cesium digital twin. Listens to the scene bus (useApp.sceneQueue). */
-import { useEffect, useRef } from 'react'
-import { Cartographic, CesiumWidget, ScreenSpaceEventHandler, ScreenSpaceEventType } from 'cesium'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Viewer, type CesiumComponentRef } from 'resium'
+import { ScreenSpaceEventHandler, ScreenSpaceEventType, type Viewer as CViewer } from 'cesium'
 import { useApp, dispatchScene } from '@/store/app'
-import { useUI } from '@/ui/uiStore'
 import { core } from './core'
-import { baseImagery, cityImagery, configureViewer, loadTerrain, previewImagery } from './setup'
-import { OSKEMEN, SHOTS } from './geo'
-import { cityTerrain, groundHeight } from './ground'
-import { loadCityDetail, loadCityPreview } from './cityAssets'
+import { baseImagery, configureViewer, loadTerrain, previewImagery } from './setup'
+import { SHOTS } from './geo'
+import { groundHeight } from './ground'
 import { applyShot, markUserInput, startSpin, flyTo } from './camera'
 import { loadBuildings, growBuildings, setBuildingsVisible, buildings } from './layers/buildings'
 import { setMarkers, setHover, setSelected, setMarkersVisible } from './layers/markers'
@@ -16,10 +15,10 @@ import { startExecutor, setTimeOfDay, updateNight, clearScenario, syncMapMode } 
 import { Overlay, setSplit } from './overlay'
 import './map.css'
 
-function boot(viewer: CesiumWidget) {
+function boot(viewer: CViewer) {
   core.attach(viewer)
   configureViewer(viewer)
-  viewer.imageryLayers.add(cityImagery())
+  viewer.imageryLayers.add(baseImagery())
   const cam = viewer.scene.camera
   const initialStage = useApp.getState().cameraStage
   applyShot(SHOTS[initialStage === 'city' ? 'oskemen' : initialStage])
@@ -27,42 +26,23 @@ function boot(viewer: CesiumWidget) {
   updateNight()
   const cleanups: (() => void)[] = []
 
-  const showCity = () => {
-    if (viewer.isDestroyed() || !viewer.useDefaultRenderLoop) return
-    cleanups.push(startExecutor())
-    viewer.scene.globe.maximumScreenSpaceError = 2
-    viewer.imageryLayers.add(baseImagery())
-    updateNight()
-    useApp.getState().setCitySceneStatus('ready')
-    void loadCityDetail()
-      .then((footprints) => loadBuildings(viewer, footprints))
-      .catch((error) => console.warn('[map] detailed buildings unavailable', error))
-  }
-
-  const center = Cartographic.fromDegrees(OSKEMEN.lon, OSKEMEN.lat)
-  const waitForCity = (hasPreview: boolean) => {
-    const afterRender = viewer.scene.postRender.addEventListener(() => {
-      const height = viewer.scene.globe.getHeight(center) ?? 0
-      if (hasPreview && (!buildings.prims[0]?.ready || height <= 0)) return
-      afterRender()
-      showCity()
-    })
-    cleanups.push(afterRender)
-    core.request()
-  }
-  void loadCityPreview().then(async ({ elevation, footprints }) => {
-    if (viewer.isDestroyed()) return
-    viewer.terrainProvider = cityTerrain(elevation)
-    setMarkers(useApp.getState().problems)
-    await loadBuildings(viewer, footprints, true)
-    if (!viewer.isDestroyed()) waitForCity(buildings.prims.length > 0)
-  }).catch(async (error) => {
-    if (viewer.isDestroyed()) return
-    console.warn('[map] local city preview unavailable', error)
-    await loadTerrain(viewer)
-    if (!viewer.isDestroyed()) waitForCity(false)
+  // The first frame uses the local basemap. Start heavy layers afterwards.
+  const firstFrame = viewer.scene.postRender.addEventListener(() => {
+    firstFrame()
+    const detailTimer = window.setTimeout(() => {
+      if (viewer.isDestroyed()) return
+      const terrain = loadTerrain(viewer)
+      void terrain.then(() => {
+        if (!viewer.isDestroyed()) setMarkers(useApp.getState().problems)
+      })
+      void loadBuildings(viewer, terrain).then(() => {
+        if (!viewer.isDestroyed()) updateNight()
+      })
+      syncMapMode()
+    }, 0)
+    cleanups.push(() => clearTimeout(detailTimer))
   })
-  cleanups.push(viewer.scene.renderError.addEventListener(() => useApp.getState().setCitySceneStatus('failed')))
+  cleanups.push(firstFrame, startExecutor())
 
   // store → layers
   const applyScreen = (screen: string) => {
@@ -73,12 +53,8 @@ function boot(viewer: CesiumWidget) {
   cleanups.push(
     useApp.subscribe((s, p) => {
       if (s.problems !== p.problems) setMarkers(s.problems)
-      if (s.selectedProblem !== p.selectedProblem) setSelected(s.selectedProblem)
       if (s.screen !== p.screen) applyScreen(s.screen)
-      if (s.cameraStage !== p.cameraStage || s.screen !== p.screen || s.citySceneStatus !== p.citySceneStatus) syncMapMode()
-    }),
-    useUI.subscribe((s, p) => {
-      if (s.autopilot.running !== p.autopilot.running) syncMapMode()
+      if (s.cameraStage !== p.cameraStage || s.screen !== p.screen) syncMapMode()
     }),
   )
   setMarkers(useApp.getState().problems)
@@ -146,36 +122,59 @@ function boot(viewer: CesiumWidget) {
 }
 
 export default function CityMap() {
-  const container = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!container.current) return
-    let viewer: CesiumWidget
-    try {
-      viewer = new CesiumWidget(container.current, {
-        baseLayer: previewImagery(),
-        skyBox: false,
-        requestRenderMode: true,
-        maximumRenderTimeChange: Infinity,
-        msaaSamples: 1,
-        shadows: false,
-        showRenderLoopErrors: false,
-      })
-    } catch (error) {
-      console.warn('[map] WebGL unavailable', error)
-      useApp.getState().setCitySceneStatus('failed')
-      return
+  const [baseLayer] = useState(previewImagery)
+  const teardown = useRef<(() => void) | null>(null)
+  const booted = useRef<CViewer | null>(null)
+
+  const ref = useCallback((r: CesiumComponentRef<CViewer> | null) => {
+    const tryBoot = (n = 0) => {
+      const v = r?.cesiumElement
+      if (!v) {
+        if (r && n < 120) requestAnimationFrame(() => tryBoot(n + 1))
+        return
+      }
+      if (booted.current === v) return
+      teardown.current?.()
+      booted.current = v
+      teardown.current = boot(v)
     }
-    const teardown = boot(viewer)
-    return () => {
-      teardown()
-      core.detach()
-      if (!viewer.isDestroyed()) viewer.destroy()
-    }
+    tryBoot()
   }, [])
+
+  useEffect(
+    () => () => {
+      teardown.current?.()
+      teardown.current = null
+      booted.current = null
+      core.detach()
+    },
+    [],
+  )
 
   return (
     <div className="qala-map absolute inset-0 bg-paper">
-      <div className="absolute inset-0" ref={container} />
+      <Viewer
+        ref={ref}
+        full
+        baseLayer={baseLayer}
+        baseLayerPicker={false}
+        geocoder={false}
+        timeline={false}
+        animation={false}
+        homeButton={false}
+        sceneModePicker={false}
+        navigationHelpButton={false}
+        infoBox={false}
+        selectionIndicator={false}
+        fullscreenButton={false}
+        skyBox={false}
+        vrButton={false}
+        projectionPicker={false}
+        requestRenderMode
+        maximumRenderTimeChange={Infinity}
+        msaaSamples={1}
+        shadows={false}
+      />
       <Overlay />
     </div>
   )

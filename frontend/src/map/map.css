@@ -1,6 +1,7 @@
 /* Owner: 3D/VFX. Styles for the Cesium container and the 3D-anchored HTML overlays (tokens only). */
-@import "cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css";
+@import "cesium/Build/Cesium/Widgets/widgets.css";
 
+.qala-map .cesium-viewer,
 .qala-map .cesium-widget,
 .qala-map .cesium-widget canvas {
   width: 100%;
@@ -9,6 +10,7 @@
 .qala-map .cesium-widget canvas {
   outline: none;
 }
+.qala-map .cesium-viewer-bottom,
 .qala-map .qala-credits {
   position: absolute;
   right: 8px !important;
@@ -21,7 +23,7 @@
   transition: opacity var(--dur-base) var(--ease-out);
   z-index: 1;
 }
-.qala-map .qala-credits:hover {
+.qala-map .cesium-viewer-bottom:hover {
   opacity: 0.9;
 }
 .qala-map .cesium-credit-logoContainer img {

@@ -36,7 +36,7 @@ export default defineConfig({
         codeSplitting: {
           includeDependenciesRecursively: false,
           groups: [
-            { name: 'cesium', test: /node_modules[\\/](cesium|@cesium)/ },
+            { name: 'cesium', test: /node_modules[\\/](cesium|@cesium|resium)/ },
             { name: 'echarts', test: /node_modules[\\/](echarts|zrender|echarts-for-react)/ },
           ],
         },

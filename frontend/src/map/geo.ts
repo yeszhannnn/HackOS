@@ -4,6 +4,8 @@ import type { LonLat, Tone } from '@/types/contracts'
 import { TONE } from '@/ui/tokens'
 
 export const OSKEMEN = { lon: 82.615, lat: 49.952 }
+/** Bounding box of the city layer [w, s, e, n] (also the terrain height grid extent). */
+export const CITY_BBOX: [number, number, number, number] = [82.44, 49.86, 82.86, 50.06]
 
 /** Camera presets: target point + heading/pitch (deg) + range (m). */
 export interface Shot {

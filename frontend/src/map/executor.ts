@@ -2,7 +2,6 @@
 import { JulianDate } from 'cesium'
 import type { SceneAction } from '@/types/contracts'
 import { useApp } from '@/store/app'
-import { useUI } from '@/ui/uiStore'
 import { core } from './core'
 import { flyTo } from './camera'
 import { hourToJulian, currentLocalHour, setImageryBrightness, setPhotorealMode } from './setup'
@@ -47,9 +46,8 @@ const ANALYTIC = new Set(['flood', 'plume', 'inversion', 'heatmap', 'build', 'ro
 let analysisMode = false
 
 export function syncMapMode() {
-  const { screen, cameraStage, citySceneStatus } = useApp.getState()
-  const touring = useUI.getState().autopilot.running
-  setPhotorealMode(core.viewer, screen === 'city' && cameraStage === 'city' && citySceneStatus === 'ready' && !touring && !analysisMode)
+  const { screen, cameraStage } = useApp.getState()
+  setPhotorealMode(core.viewer, screen === 'city' && cameraStage === 'city' && !analysisMode)
 }
 
 export function setAnalysisMode(on: boolean) {

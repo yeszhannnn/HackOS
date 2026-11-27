@@ -16,7 +16,7 @@ The pipeline is visible everywhere in the product:
 ## Stack
 | Layer | Tech | Why |
 |---|---|---|
-| 3D map | CesiumJS 1.147 | A globe and 3D city with particles, water and post-processing. Oskemen imagery, terrain and starter buildings ship locally. |
+| 3D map | CesiumJS 1.147 + resium | A true globe with one camera from Earth to street; particles, water, post-processing. No keys needed (ESRI imagery + Terrarium terrain). |
 | UI | React 19 + TS + Tailwind v4 + motion | Own token-based primitives (`ui/primitives.tsx`), design system in `design/DESIGN_SYSTEM.md`: two colours, Golos Text, rounded geometry, short motion. Chat auto-scroll from prompt-kit. |
 | Charts | ECharts 6 | Sankey, waterfall, heatmap and gauge all in one library. |
 | API | FastAPI (Python 3.13) | Python is the natural language for data science: pandas, scipy, statsmodels. |

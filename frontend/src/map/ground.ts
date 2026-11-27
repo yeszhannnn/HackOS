@@ -1,45 +1,12 @@
 /** Owner: 3D/VFX. Cached terrain height grid over the city, so primitives can sit on the ground without per-frame clamping. */
-import { Cartographic, CustomHeightmapTerrainProvider, GeographicTilingScheme, Math as CesiumMath, Rectangle, sampleTerrain, type TerrainProvider } from 'cesium'
-import { CITY_BBOX, GRID_WIDTH as NX, GRID_HEIGHT as NY } from './cityAssets'
+import { Cartographic, sampleTerrain, type TerrainProvider } from 'cesium'
+import { CITY_BBOX } from './geo'
 
+const NX = 120
+const NY = 80
 const FALLBACK = 300 // m, Oskemen basin floor (approx.)
 
 let grid: Float32Array | null = null
-
-/** Build terrain tiles from the same bundled heights used to place the buildings. */
-export function cityTerrain(elevation: Float32Array): TerrainProvider {
-  grid = elevation
-  const size = 33
-  const flat = new Float32Array(size * size)
-  const tilingScheme = new GeographicTilingScheme()
-  const coverage = Rectangle.fromDegrees(...CITY_BBOX)
-  const [west, south, east, north] = CITY_BBOX
-  return new CustomHeightmapTerrainProvider({
-    width: size,
-    height: size,
-    tilingScheme,
-    credit: 'Terrain: Mapzen/AWS Terrain Tiles',
-    callback(x, y, level) {
-      const tile = tilingScheme.tileXYToRectangle(x, y, level)
-      if (!Rectangle.simpleIntersection(tile, coverage)) return flat
-      const heights = new Float32Array(size * size)
-      const minLon = CesiumMath.toDegrees(tile.west)
-      const maxLat = CesiumMath.toDegrees(tile.north)
-      const dx = CesiumMath.toDegrees(tile.width) / (size - 1)
-      const dy = CesiumMath.toDegrees(tile.height) / (size - 1)
-      for (let row = 0; row < size; row++) {
-        const lat = maxLat - row * dy
-        for (let col = 0; col < size; col++) {
-          const lon = minLon + col * dx
-          const edge = Math.min(lon - west, east - lon, lat - south, north - lat)
-          // Blend the edge into the surrounding ellipsoid rather than creating a cliff.
-          if (edge > 0) heights[row * size + col] = groundHeight(lon, lat) * Math.min(1, edge / .012)
-        }
-      }
-      return heights
-    },
-  })
-}
 export async function sampleGround(provider: TerrainProvider, level = 12) {
   const [w, s, e, n] = CITY_BBOX
   const pts: Cartographic[] = []

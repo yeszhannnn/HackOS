@@ -3,11 +3,26 @@ import { useApp, dispatchScene, type Screen } from '@/store/app'
 import { getProblem, getSolution } from './data'
 import { useUI } from './uiStore'
 
-/** Both the city button and the guided tour start at the city view. */
-export function openCity() {
+let timers: ReturnType<typeof setTimeout>[] = []
+const later = (ms: number, f: () => void) => timers.push(setTimeout(f, ms))
+export const cancelFlight = () => {
+  timers.forEach(clearTimeout)
+  timers = []
+}
+
+/** Open directly on the city. The guided tour uses the cinematic entrance. */
+export function openCity(cinematic = false) {
   const s = useApp.getState()
-  s.setCameraStage('city')
+  cancelFlight()
+  s.setCameraStage(cinematic ? 'globe' : 'city')
   s.setScreen('city')
+  if (!cinematic) return
+  dispatchScene([{ type: 'flyTo', target: 'kazakhstan', duration: 2.4 }])
+  later(2500, () => {
+    useApp.getState().setCameraStage('kazakhstan')
+    dispatchScene([{ type: 'flyTo', target: 'oskemen', duration: 2.8 }])
+  })
+  later(5400, () => useApp.getState().setCameraStage('city'))
 }
 
 export function goScreen(screen: Screen) {
@@ -22,6 +37,7 @@ export function goScreen(screen: Screen) {
 }
 
 export async function openProblem(slug: string) {
+  cancelFlight()
   const s = useApp.getState()
   if (s.screen !== 'city') s.setScreen('city')
   if (s.cameraStage !== 'city') s.setCameraStage('city')
