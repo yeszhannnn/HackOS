@@ -17,7 +17,7 @@ export default function MetricTiles({ items }: { items: Metric[] }) {
         const green = m.tone === 'success' || m.tone === 'ai'
         const unit = [p.suffix.trim(), m.unit].filter(Boolean).join(' ')
         return (
-          <motion.div key={m.label} variants={fadeUp} initial="hidden" animate="show" custom={i} className="well flex min-w-0 flex-col gap-1.5 px-3.5 py-3">
+          <motion.div key={m.label} variants={fadeUp} initial="hidden" animate="show" custom={i} className={cn('well flex min-w-0 flex-col gap-1.5 px-3.5 py-3', list.length > 1 && list.length % 2 === 1 && i === list.length - 1 && 'col-span-2')}>
             <div className="line-clamp-2 text-caption text-ink-70">{m.label}</div>
             <div className={cn('mt-auto flex flex-wrap items-baseline gap-x-1', green ? 'text-green' : 'text-ink')}>
               <span className="tabular text-h1">
