@@ -1,0 +1,228 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource/unbounded/400.css";
+@import "@fontsource/unbounded/600.css";
+@import "@fontsource-variable/jetbrains-mono";
+@import "cesium/Build/Cesium/Widgets/widgets.css";
+
+/* ------------------------------------------------------------------
+   Qala AI design tokens — "Aurora Steppe"
+   Colour = meaning, everywhere (legend for every user, even a grandma):
+     danger  (coral)  → проблема        success (mint)  → решение
+     data    (cyan)   → данные / факты  gold            → деньги / смета
+     ai      (iris)   → то, что сделал ИИ
+   ------------------------------------------------------------------ */
+@theme {
+  --font-sans: "Inter Variable", "Inter", system-ui, sans-serif;
+  --font-display: "Unbounded", "Inter Variable", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  /* canvas & surfaces (deep night over the Altai) */
+  --color-ink-950: #03070a;
+  --color-ink-900: #060d12;
+  --color-ink-800: #0b161d;
+  --color-ink-700: #12212a;
+  --color-ink-600: #1b2f3a;
+  --color-ink-500: #2a4451;
+  --color-ink-400: #4d6b78;
+  --color-ink-300: #7f9ba6;
+  --color-ink-200: #b5c8cf;
+  --color-ink-100: #e3edf0;
+  --color-ink-50: #f4f9fa;
+
+  /* semantic accents */
+  --color-mint-300: #9bf8d9;
+  --color-mint-400: #5cf2c2;
+  --color-mint-500: #22d3a0;
+  --color-mint-600: #0ea37a;
+  --color-cyan-300: #8ee3fb;
+  --color-cyan-400: #3cc8f0;
+  --color-cyan-500: #14a6d6;
+  --color-coral-300: #ffa99f;
+  --color-coral-400: #ff7a6b;
+  --color-coral-500: #f2544a;
+  --color-amber-400: #ffc24b;
+  --color-gold-300: #ffe08a;
+  --color-gold-400: #f5c451;
+  --color-gold-500: #d9a12b;
+  --color-iris-300: #c6bcff;
+  --color-iris-400: #9b8cff;
+  --color-iris-500: #7a66ff;
+
+  --color-danger: var(--color-coral-400);
+  --color-warning: var(--color-amber-400);
+  --color-success: var(--color-mint-400);
+  --color-data: var(--color-cyan-400);
+  --color-money: var(--color-gold-400);
+  --color-ai: var(--color-iris-400);
+
+  /* radius — everything is soft and rounded */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+  --radius-2xl: 36px;
+
+  /* elevation */
+  --shadow-glass: 0 1px 0 0 rgb(255 255 255 / 0.06) inset, 0 20px 60px -20px rgb(0 0 0 / 0.65),
+    0 2px 10px -2px rgb(0 0 0 / 0.4);
+  --shadow-glow-mint: 0 0 0 1px rgb(92 242 194 / 0.35), 0 10px 40px -10px rgb(92 242 194 / 0.45);
+  --shadow-glow-coral: 0 0 0 1px rgb(255 122 107 / 0.35), 0 10px 40px -10px rgb(255 122 107 / 0.45);
+  --shadow-glow-cyan: 0 0 0 1px rgb(60 200 240 / 0.35), 0 10px 40px -10px rgb(60 200 240 / 0.45);
+  --shadow-glow-iris: 0 0 0 1px rgb(155 140 255 / 0.35), 0 10px 40px -10px rgb(155 140 255 / 0.45);
+
+  /* motion */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
+
+  --animate-aurora: aurora 18s ease-in-out infinite alternate;
+  --animate-shimmer: shimmer 2.4s linear infinite;
+  --animate-pulse-ring: pulse-ring 2.2s var(--ease-out-expo) infinite;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-collapsible-down: collapsible-down 0.25s var(--ease-out-expo);
+  --animate-collapsible-up: collapsible-up 0.2s var(--ease-out-expo);
+
+  @keyframes aurora {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 100% 50%; }
+  }
+  @keyframes shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
+  @keyframes pulse-ring {
+    0% { transform: scale(0.6); opacity: 0.9; }
+    100% { transform: scale(2.4); opacity: 0; }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  @keyframes collapsible-down {
+    from { height: 0; opacity: 0; }
+    to { height: var(--radix-collapsible-content-height); opacity: 1; }
+  }
+  @keyframes collapsible-up {
+    from { height: var(--radix-collapsible-content-height); opacity: 1; }
+    to { height: 0; opacity: 0; }
+  }
+}
+
+/* shadcn-compatible variables so registry components (react-bits, magicui,
+   motion-primitives, prompt-kit) pick up our palette automatically */
+:root {
+  color-scheme: dark;
+  --background: #060d12;
+  --foreground: #e3edf0;
+  --card: rgb(11 22 29 / 0.72);
+  --card-foreground: #e3edf0;
+  --popover: #0b161d;
+  --popover-foreground: #e3edf0;
+  --primary: #5cf2c2;
+  --primary-foreground: #03231a;
+  --secondary: #12212a;
+  --secondary-foreground: #e3edf0;
+  --muted: #12212a;
+  --muted-foreground: #7f9ba6;
+  --accent: #1b2f3a;
+  --accent-foreground: #e3edf0;
+  --destructive: #ff7a6b;
+  --border: rgb(181 200 207 / 0.12);
+  --input: rgb(181 200 207 / 0.16);
+  --ring: #5cf2c2;
+  --radius: 16px;
+
+  /* user-controlled text scale ("А+" button) */
+  --qala-text-scale: 1;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  html {
+    font-size: calc(16px * var(--qala-text-scale));
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+    background: var(--color-ink-950);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+  * {
+    border-color: var(--border);
+  }
+  ::selection {
+    background: rgb(92 242 194 / 0.3);
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  /* Glass panel — the base surface for every floating card */
+  .glass {
+    background: linear-gradient(180deg, rgb(18 33 42 / 0.78), rgb(8 16 21 / 0.82));
+    backdrop-filter: blur(22px) saturate(140%);
+    -webkit-backdrop-filter: blur(22px) saturate(140%);
+    border: 1px solid rgb(181 200 207 / 0.1);
+    box-shadow: var(--shadow-glass);
+    border-radius: var(--radius-lg);
+  }
+  .glass-strong {
+    background: linear-gradient(180deg, rgb(18 33 42 / 0.92), rgb(6 13 18 / 0.94));
+    backdrop-filter: blur(28px) saturate(150%);
+    -webkit-backdrop-filter: blur(28px) saturate(150%);
+    border: 1px solid rgb(181 200 207 / 0.12);
+    box-shadow: var(--shadow-glass);
+    border-radius: var(--radius-lg);
+  }
+  /* Signature gradient, used ONLY for AI-made things */
+  .text-ai-gradient {
+    background: linear-gradient(90deg, #5cf2c2, #3cc8f0 45%, #9b8cff);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .bg-ai-gradient {
+    background: linear-gradient(120deg, #5cf2c2, #3cc8f0 45%, #9b8cff);
+  }
+  .scroll-soft {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(127 155 166 / 0.3) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
