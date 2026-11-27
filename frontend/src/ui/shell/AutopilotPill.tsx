@@ -28,7 +28,7 @@ export default function AutopilotPill() {
             <span className="tabular text-label text-ink-45">
               {ap.step + 1} из {ap.total}
             </span>
-            <div className="w-[240px]">
+            <div className="w-[min(360px,40vw)]">
               <div className="truncate text-label text-ink">{ap.label}</div>
               <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-line">
                 <motion.div

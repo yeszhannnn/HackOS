@@ -77,94 +77,108 @@ export default function ProblemSheet({ slug }: { slug: string }) {
         <IconBtn icon={X} label={t('close')} onClick={closeProblem} />
       </header>
 
-      <div className="px-5 pt-2">
-        {p ? (
-          <>
-            <div className="flex items-center gap-3 text-label text-ink-70">
-              <span>
-                Серьёзность <b className="tabular font-semibold text-ink">{Math.round(p.severity)}</b> из 100
-              </span>
-              <SeverityMeter value={p.severity} className="w-24" />
+      {/* title block scrolls away; the tabs stick to the top so small screens keep room for content */}
+      <div ref={scroller} className="scroll-thin relative mt-1 min-h-0 flex-1 overflow-y-auto pb-6" data-lenis-prevent>
+        <div className="px-5 pt-1">
+          {p ? (
+            <>
+              <div className="flex items-center gap-3 text-label text-ink-70">
+                <span>
+                  Серьёзность <b className="tabular font-semibold text-ink">{Math.round(p.severity)}</b> из 100
+                </span>
+                <SeverityMeter value={p.severity} className="w-24" />
+              </div>
+              <h2 className="mt-2 text-h1 text-ink">{p.title}</h2>
+              <p className="mt-2 text-body text-ink-70">{p.summary}</p>
+            </>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-5 w-40" />
+              <Skeleton className="h-8 w-2/3" />
+              <Skeleton className="h-12 w-full" />
             </div>
-            <h2 className="mt-2 text-h1 text-ink">{p.title}</h2>
-            <p className="mt-2 text-body text-ink-70">{p.summary}</p>
-          </>
-        ) : (
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-5 w-40" />
-            <Skeleton className="h-8 w-2/3" />
-            <Skeleton className="h-12 w-full" />
+          )}
+        </div>
+
+        {/* tabs: one sliding indicator */}
+        <div className="sticky top-0 z-10 bg-card px-5 pb-4 pt-4">
+          <div className="flex h-11 rounded-full bg-paper p-1" role="tablist" aria-label="Разделы">
+            {tabs.map((x) => (
+              <button
+                key={x.id}
+                role="tab"
+                aria-selected={tab === x.id}
+                onClick={() => setTab(x.id)}
+                className={cn('pressable relative flex-1 rounded-full text-label', tab === x.id ? 'text-ink' : 'text-ink-45 hover:text-ink')}
+              >
+                {tab === x.id && (
+                  <motion.span
+                    layoutId="sheet-tab-indicator"
+                    className="absolute inset-0 rounded-full bg-card shadow-2"
+                    transition={{ duration: 0.2, ease: BASE.ease }}
+                  />
+                )}
+                <span className="relative">{x.label}</span>
+              </button>
+            ))}
           </div>
-        )}
-      </div>
+        </div>
 
-      {/* tabs: one sliding indicator */}
-      <div className="mx-5 mt-4 flex h-11 shrink-0 rounded-full bg-paper p-1" role="tablist" aria-label="Разделы">
-        {tabs.map((x) => (
-          <button
-            key={x.id}
-            role="tab"
-            aria-selected={tab === x.id}
-            onClick={() => setTab(x.id)}
-            className={cn('pressable relative flex-1 rounded-full text-label', tab === x.id ? 'text-ink' : 'text-ink-45 hover:text-ink')}
-          >
-            {tab === x.id && (
-              <motion.span layoutId="sheet-tab-indicator" className="absolute inset-0 rounded-full bg-card shadow-2" transition={{ duration: 0.2, ease: BASE.ease }} />
-            )}
-            <span className="relative">{x.label}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* content */}
-      <div ref={scroller} className="scroll-thin relative mt-1 min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-4" data-lenis-prevent>
-        {error && !detail && (
-          <EmptyState className="mb-4" title="Подробности пока недоступны" hint="Сервер не ответил. Основные цифры — из списка проблем." onRetry={reload} />
-        )}
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={BASE}>
-            {tab === 'overview' && <Overview p={p} detail={detail} />}
-            {tab === 'why' && (
-              <div className="flex flex-col gap-5">
-                {detail ? (
-                  <>
-                    {detail.receipt.pattern && (
-                      <div className="rounded-lg border border-green-line bg-green-tint p-4">
-                        <div className="flex items-center gap-2 text-label text-green-ink">
-                          <RadarIcon className="size-4 text-green" strokeWidth={STROKE} aria-hidden /> Закономерность в данных
+        <div className="px-5">
+          {error && !detail && (
+            <EmptyState className="mb-4" title="Подробности пока недоступны" hint="Сервер не ответил. Основные цифры — из списка проблем." onRetry={reload} />
+          )}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={tab}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.1 } }}
+              transition={BASE}
+            >
+              {tab === 'overview' && <Overview p={p} detail={detail} />}
+              {tab === 'why' && (
+                <div className="flex flex-col gap-5">
+                  {detail ? (
+                    <>
+                      {detail.receipt.pattern && (
+                        <div className="rounded-lg border border-green-line bg-green-tint p-4">
+                          <div className="flex items-center gap-2 text-label text-green-ink">
+                            <RadarIcon className="size-4 text-green" strokeWidth={STROKE} aria-hidden /> Закономерность в данных
+                          </div>
+                          <div className="mt-1.5 text-body text-green-ink">{detail.receipt.pattern.text}</div>
+                          {detail.receipt.pattern.stat && <div className="mt-2 text-caption text-green-ink/80">{detail.receipt.pattern.stat}</div>}
                         </div>
-                        <div className="mt-1.5 text-body text-green-ink">{detail.receipt.pattern.text}</div>
-                        {detail.receipt.pattern.stat && <div className="mt-2 text-caption text-green-ink/80">{detail.receipt.pattern.stat}</div>}
+                      )}
+                      <div>
+                        <SectionLabel>Из чего складывается проблема</SectionLabel>
+                        <CauseTree root={detail.why} />
                       </div>
-                    )}
-                    <div>
-                      <SectionLabel>Из чего складывается проблема</SectionLabel>
-                      <CauseTree root={detail.why} />
+                    </>
+                  ) : error ? null : (
+                    <div className="flex flex-col gap-3">
+                      <Thinking>Разбираю причины…</Thinking>
+                      {[0, 1, 2].map((i) => (
+                        <Skeleton key={i} className="h-20" />
+                      ))}
                     </div>
-                  </>
+                  )}
+                </div>
+              )}
+              {tab === 'solutions' &&
+                (detail ? (
+                  <SolutionCards solutions={detail.solutions} />
                 ) : error ? null : (
                   <div className="flex flex-col gap-3">
-                    <Thinking>Разбираю причины…</Thinking>
+                    <Thinking>Подбираю решения…</Thinking>
                     {[0, 1, 2].map((i) => (
-                      <Skeleton key={i} className="h-20" />
+                      <Skeleton key={i} className="h-44" />
                     ))}
                   </div>
-                )}
-              </div>
-            )}
-            {tab === 'solutions' &&
-              (detail ? (
-                <SolutionCards solutions={detail.solutions} />
-              ) : error ? null : (
-                <div className="flex flex-col gap-3">
-                  <Thinking>Подбираю решения…</Thinking>
-                  {[0, 1, 2].map((i) => (
-                    <Skeleton key={i} className="h-44" />
-                  ))}
-                </div>
-              ))}
-          </motion.div>
-        </AnimatePresence>
+                ))}
+            </motion.div>
+          </AnimatePresence>
+        </div>
       </div>
 
       {/* sticky footer: one primary action per view */}

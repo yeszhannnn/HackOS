@@ -1,13 +1,13 @@
 /** Owner: UI. Floating top bar: two slim white pills so the map keeps its top edge.
  *  Left: wordmark · screen switcher. Right: freshness · A+ · RU/ҚАЗ · autopilot. */
 import { motion } from 'motion/react'
-import { Play, Square } from 'lucide-react'
+import { Play } from 'lucide-react'
 import { useApp, type Screen } from '@/store/app'
 import { cn } from '@/lib/utils'
 import { useOverview, useNow } from '../data'
 import { useT, type DictKey } from '../i18n'
 import { goScreen } from '../flow'
-import { startAutopilot, stopAutopilot } from '../autopilot'
+import { startAutopilot } from '../autopilot'
 import { useUI } from '../uiStore'
 import { timeAgo } from '../format'
 import { Btn } from '../primitives'
@@ -123,11 +123,8 @@ export default function TopBar() {
           ))}
         </div>
 
-        {ap.running ? (
-          <Btn icon={Square} onClick={stopAutopilot} className="ml-1">
-            {t('stop')}
-          </Btn>
-        ) : (
+        {/* while the tour runs, its own pill at the bottom carries progress and the stop button */}
+        {!ap.running && (
           <Btn icon={Play} onClick={() => startAutopilot()} className="ml-1">
             {t('autopilot')}
           </Btn>
