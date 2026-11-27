@@ -1,32 +1,38 @@
-/** Owner: UI. ChartSpec → ECharts option, Qala dark theme. Pure functions, no React. */
-import * as echarts from 'echarts/core'
+/**
+ * Owner: UI. ChartSpec → ECharts option in the Qala light theme. Pure functions, no React.
+ * Rules (design/DESIGN_SYSTEM.md): two colours (ink ramp + green), no gradients, no glow,
+ * no animation — a chart shows the final truth immediately.
+ */
 import type { ChartSeries, ChartSpec, Tone } from '@/types/contracts'
-import { INK, SERIES_ORDER, TONE, TONE_SOFT, alpha } from '../tokens'
+import { C, RAMP, alpha } from '../tokens'
 import { fmtNum } from '../format'
 
 type Opt = Record<string, any>
 interface BuildCtx {
   compact: boolean
-  animate: boolean
+  /** kept for API compatibility; charts never animate */
+  animate?: boolean
   marks?: { value: number | string; label: string; tone?: Tone }[]
 }
 
-const FONT = '"Inter Variable", Inter, system-ui, sans-serif'
-const MONO = '"JetBrains Mono Variable", ui-monospace, monospace'
+const FONT = '"Golos Text", system-ui, sans-serif'
+const NEUTRALS = [C.ink, C.ink45, C.ink20, C.lineStrong]
+const MIXED = [C.ink, C.green, C.ink45, C.greenLine, C.ink20]
 
-const toneOf = (s: ChartSeries | undefined, i: number, fallback?: Tone): Tone =>
-  s?.tone ?? fallback ?? SERIES_ORDER[i % SERIES_ORDER.length]
+const isGreen = (t?: Tone) => t === 'success' || t === 'ai'
 
-const vGrad = (top: string, bottom: string) =>
-  new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-    { offset: 0, color: top },
-    { offset: 1, color: bottom },
-  ])
-const hGrad = (left: string, right: string) =>
-  new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-    { offset: 0, color: left },
-    { offset: 1, color: right },
-  ])
+/** Colour for series i: green only where the data says "solution / system", otherwise the ink ramp. */
+function colourOf(series: ChartSeries[], i: number): string {
+  const s = series[i]
+  if (isGreen(s?.tone)) return C.green
+  const anyGreen = series.some((x) => isGreen(x.tone))
+  const palette = anyGreen ? NEUTRALS : MIXED
+  // index among the non-green series so neutrals stay in order
+  const k = anyGreen ? series.slice(0, i).filter((x) => !isGreen(x.tone)).length : i
+  return palette[k % palette.length]
+}
+
+const markColour = (t?: Tone) => (isGreen(t) ? C.green : C.ink70)
 
 export function hasData(spec: ChartSpec): boolean {
   switch (spec.kind) {
@@ -47,17 +53,16 @@ function tooltip(ctx: BuildCtx, extra: Opt = {}): Opt {
   return {
     trigger: 'axis',
     confine: true,
-    backgroundColor: 'rgba(11, 22, 29, 0.86)',
-    borderColor: 'rgba(181, 200, 207, 0.16)',
+    backgroundColor: C.card,
+    borderColor: C.line,
     borderWidth: 1,
     padding: ctx.compact ? [6, 10] : [10, 14],
-    textStyle: { color: INK[100], fontFamily: FONT, fontSize: ctx.compact ? 12 : 13 },
-    extraCssText:
-      'backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); border-radius: 14px; box-shadow: 0 18px 50px -12px rgba(0,0,0,.7); font-variant-numeric: tabular-nums;',
+    textStyle: { color: C.ink, fontFamily: FONT, fontSize: 13 },
+    extraCssText: `border-radius: 14px; box-shadow: 0 4px 12px ${alpha(C.ink, 0.07)}; font-variant-numeric: tabular-nums;`,
     axisPointer: {
       type: 'line',
-      lineStyle: { color: alpha(INK[200], 0.35), width: 1, type: 'dashed' },
-      shadowStyle: { color: alpha(INK[200], 0.05) },
+      lineStyle: { color: C.lineStrong, width: 1 },
+      shadowStyle: { color: alpha(C.ink, 0.03) },
     },
     valueFormatter: (v: unknown) => (typeof v === 'number' ? fmtNum(v, 2) : String(v ?? '—')),
     ...extra,
@@ -69,29 +74,29 @@ function legend(ctx: BuildCtx, n: number): Opt | undefined {
   return {
     top: 0,
     left: 0,
-    icon: 'roundRect',
-    itemWidth: 10,
-    itemHeight: 10,
-    itemGap: 14,
-    textStyle: { color: INK[200], fontFamily: FONT, fontSize: 12.5 },
-    inactiveColor: INK[500],
+    icon: 'circle',
+    itemWidth: 8,
+    itemHeight: 8,
+    itemGap: 16,
+    textStyle: { color: C.ink70, fontFamily: FONT, fontSize: 13 },
+    inactiveColor: C.ink20,
   }
 }
 
 function grid(ctx: BuildCtx, hasLegend: boolean, horizontal = false): Opt {
   return {
     left: ctx.compact ? 2 : 4,
-    right: ctx.compact ? 6 : horizontal ? 40 : 12,
-    top: hasLegend ? 34 : ctx.compact ? 10 : 14,
+    right: ctx.compact ? 6 : horizontal ? 44 : 12,
+    top: hasLegend ? 34 : ctx.compact ? 10 : 16,
     bottom: ctx.compact ? 2 : 4,
     containLabel: true,
   }
 }
 
 const axisLabel = (ctx: BuildCtx, extra: Opt = {}) => ({
-  color: INK[300],
+  color: C.ink45,
   fontFamily: FONT,
-  fontSize: ctx.compact ? 10.5 : 12,
+  fontSize: ctx.compact ? 11 : 12,
   hideOverlap: true,
   ...extra,
 })
@@ -101,7 +106,7 @@ function catAxis(ctx: BuildCtx, data: (string | number)[] | undefined, extra: Op
     type: 'category',
     data,
     boundaryGap: true,
-    axisLine: { lineStyle: { color: alpha(INK[200], 0.14) } },
+    axisLine: { lineStyle: { color: C.line } },
     axisTick: { show: false },
     axisLabel: axisLabel(ctx, { margin: 10 }),
     ...extra,
@@ -112,35 +117,23 @@ function valAxis(ctx: BuildCtx, spec: ChartSpec, extra: Opt = {}): Opt {
   return {
     type: 'value',
     name: !ctx.compact && spec.unit ? spec.unit : undefined,
-    nameTextStyle: { color: INK[400], fontFamily: FONT, fontSize: 11.5, align: 'left' },
+    nameTextStyle: { color: C.ink45, fontFamily: FONT, fontSize: 12, align: 'left' },
     nameGap: 10,
     splitNumber: ctx.compact ? 3 : 4,
     axisLine: { show: false },
     axisTick: { show: false },
     axisLabel: axisLabel(ctx, { formatter: fmtAxis }),
-    splitLine: { lineStyle: { color: alpha(INK[200], 0.07), type: [4, 4] } },
+    splitLine: { lineStyle: { color: C.line, type: 'solid' } },
     ...extra,
   }
 }
 
-function anim(ctx: BuildCtx): Opt {
-  return ctx.animate
-    ? {
-        animation: true,
-        animationDuration: 1100,
-        animationEasing: 'cubicOut',
-        animationDurationUpdate: 600,
-        animationEasingUpdate: 'cubicInOut',
-      }
-    : { animation: false }
-}
-
-function base(ctx: BuildCtx): Opt {
+function base(): Opt {
   return {
     backgroundColor: 'transparent',
-    textStyle: { fontFamily: FONT, color: INK[200] },
-    color: SERIES_ORDER.map((t) => TONE[t]),
-    ...anim(ctx),
+    textStyle: { fontFamily: FONT, color: C.ink70 },
+    color: MIXED,
+    animation: false,
   }
 }
 
@@ -151,14 +144,8 @@ function markLine(ctx: BuildCtx): Opt | undefined {
     symbol: 'none',
     data: ctx.marks.map((m) => ({
       xAxis: m.value,
-      label: {
-        formatter: m.label,
-        color: TONE[m.tone ?? 'neutral'],
-        fontFamily: MONO,
-        fontSize: 11,
-        position: 'end',
-      },
-      lineStyle: { color: alpha(TONE[m.tone ?? 'neutral'], 0.8), type: [5, 4], width: 1.5 },
+      label: { formatter: m.label, color: markColour(m.tone), fontFamily: FONT, fontSize: 12, fontWeight: 600, position: 'end' },
+      lineStyle: { color: markColour(m.tone), type: [4, 4], width: 1.5 },
     })),
   }
 }
@@ -174,9 +161,8 @@ function lineLike(spec: ChartSpec, ctx: BuildCtx, area: boolean): Opt {
   const series = spec.series ?? []
   const pairs = series.some(isPairs)
   const lg = legend(ctx, series.length)
-  const many = series.length > 2
   return {
-    ...base(ctx),
+    ...base(),
     tooltip: tooltip(ctx),
     legend: lg,
     grid: grid(ctx, !!lg),
@@ -185,25 +171,21 @@ function lineLike(spec: ChartSpec, ctx: BuildCtx, area: boolean): Opt {
       : catAxis(ctx, spec.x, { boundaryGap: false }),
     yAxis: valAxis(ctx, spec, { scale: !area }),
     series: series.map((s, i) => {
-      const c = TONE[toneOf(s, i)]
+      const c = colourOf(series, i)
       return {
         name: s.name,
         type: 'line',
         data: s.data,
-        smooth: 0.35,
+        smooth: 0.2,
         showSymbol: false,
         symbol: 'circle',
         symbolSize: 7,
         connectNulls: false,
-        lineStyle: { width: ctx.compact ? 2 : 2.6, color: c, shadowBlur: 14, shadowColor: alpha(c, 0.55), cap: 'round' },
-        itemStyle: { color: c, borderColor: INK[900], borderWidth: 2 },
-        emphasis: { focus: 'series', lineStyle: { width: 3.2 } },
-        areaStyle:
-          area || (series.length === 1 && !ctx.compact)
-            ? { color: vGrad(alpha(c, area ? (many ? 0.22 : 0.38) : 0.16), alpha(c, 0)) }
-            : undefined,
+        lineStyle: { width: ctx.compact ? 1.75 : 2, color: c, cap: 'round' },
+        itemStyle: { color: c, borderColor: C.card, borderWidth: 2 },
+        emphasis: { focus: 'series' },
+        areaStyle: area || (series.length === 1 && !ctx.compact) ? { color: alpha(c, area ? 0.1 : 0.06) } : undefined,
         markLine: i === 0 ? markLine(ctx) : undefined,
-        animationDelay: (idx: number) => idx * 8 + i * 120,
       }
     }),
   }
@@ -215,40 +197,34 @@ function barLike(spec: ChartSpec, ctx: BuildCtx, stacked: boolean): Opt {
   const avgLen = x.length ? x.reduce<number>((a, v) => a + String(v).length, 0) / x.length : 0
   const horizontal = !stacked && x.length > 0 && x.length <= 10 && avgLen > 9
   const lg = legend(ctx, series.length)
-  const cat = catAxis(ctx, x, horizontal ? { inverse: true, axisLabel: axisLabel(ctx, { width: 150, overflow: 'truncate' }) } : {})
+  const cat = catAxis(ctx, x, horizontal ? { inverse: true, axisLabel: axisLabel(ctx, { width: 170, overflow: 'break', lineHeight: 15 }) } : {})
   const val = valAxis(ctx, spec)
+  const r = ctx.compact ? 4 : 6
   return {
-    ...base(ctx),
-    tooltip: tooltip(ctx, { axisPointer: { type: 'shadow', shadowStyle: { color: alpha(INK[200], 0.05) } } }),
+    ...base(),
+    tooltip: tooltip(ctx, { axisPointer: { type: 'shadow', shadowStyle: { color: alpha(C.ink, 0.03) } } }),
     legend: lg,
     grid: grid(ctx, !!lg, horizontal),
     xAxis: horizontal ? val : cat,
     yAxis: horizontal ? cat : val,
     series: series.map((s, i) => {
-      const c = TONE[toneOf(s, i)]
+      const c = colourOf(series, i)
       const last = i === series.length - 1
-      const r = ctx.compact ? 4 : 7
-      const radius = horizontal ? [0, r, r, 0] : stacked ? (last ? [r, r, 0, 0] : [0, 0, 0, 0]) : [r, r, 2, 2]
+      const radius = horizontal ? [0, r, r, 0] : stacked ? (last ? [r, r, 0, 0] : [0, 0, 0, 0]) : [r, r, 0, 0]
       return {
         name: s.name,
         type: 'bar',
         data: s.data,
         stack: stacked ? 'total' : undefined,
-        barMaxWidth: horizontal ? 18 : 34,
-        barGap: '18%',
-        barCategoryGap: series.length > 1 ? '28%' : '38%',
-        itemStyle: {
-          borderRadius: radius,
-          color: horizontal ? hGrad(alpha(c, 0.45), c) : vGrad(c, alpha(c, stacked ? 0.75 : 0.35)),
-          shadowBlur: 12,
-          shadowColor: alpha(c, 0.35),
-        },
-        emphasis: { itemStyle: { shadowBlur: 22, shadowColor: alpha(c, 0.7) } },
+        barMaxWidth: horizontal ? 16 : 28,
+        barGap: '20%',
+        barCategoryGap: series.length > 1 ? '30%' : '40%',
+        itemStyle: { borderRadius: radius, color: c },
+        emphasis: { itemStyle: { color: c, opacity: 0.85 } },
         label:
           horizontal && !ctx.compact && series.length === 1
-            ? { show: true, position: 'right', color: INK[100], fontFamily: FONT, fontSize: 12, formatter: (p: any) => fmtNum(p.value, 1) }
+            ? { show: true, position: 'right', color: C.ink, fontFamily: FONT, fontSize: 12, fontWeight: 600, formatter: (p: any) => fmtNum(p.value, 1) }
             : undefined,
-        animationDelay: (idx: number) => idx * 45 + i * 90,
       }
     }),
   }
@@ -262,105 +238,80 @@ function waterfall(spec: ChartSpec, ctx: BuildCtx): Opt {
   const steps = hasTotal ? raw.slice(0, -1) : raw
   const total = steps.reduce((a, b) => a + b, 0)
   const cats = hasTotal ? x : [...x, 'Итого']
-  const base: (number | string)[] = []
+  const baseS: (number | string)[] = []
   const up: (number | string)[] = []
   const down: (number | string)[] = []
   let acc = 0
   steps.forEach((v) => {
     if (v >= 0) {
-      base.push(acc)
+      baseS.push(acc)
       up.push(v)
       down.push('-')
     } else {
-      base.push(acc + v)
+      baseS.push(acc + v)
       up.push('-')
       down.push(-v)
     }
     acc += v
   })
-  base.push(0)
+  baseS.push(0)
   up.push('-')
   down.push('-')
   const totals: (number | string)[] = cats.map((_, i) => (i === cats.length - 1 ? total : '-'))
-  const c = TONE[s?.tone ?? 'money']
-  const r = ctx.compact ? 4 : 7
+  const r = ctx.compact ? 4 : 6
   return {
-    ...baseOpt(ctx),
+    ...base(),
     tooltip: tooltip(ctx, {
       trigger: 'axis',
-      axisPointer: { type: 'shadow', shadowStyle: { color: alpha(INK[200], 0.05) } },
+      axisPointer: { type: 'shadow', shadowStyle: { color: alpha(C.ink, 0.03) } },
       formatter: (ps: any[]) => {
         const p = ps.find((q) => q.seriesName !== '_base' && q.value !== '-')
         if (!p) return ''
         const sign = p.seriesName === 'down' ? '−' : ''
-        return `<div style="font-weight:500">${p.name}</div><div style="font-size:15px;margin-top:2px">${sign}${fmtNum(p.value, 2)}${spec.unit ? ' ' + spec.unit : ''}</div>`
+        return `<div style="color:${C.ink70}">${p.name}</div><div style="font-size:15px;font-weight:600;margin-top:2px">${sign}${fmtNum(p.value, 2)}${spec.unit ? ' ' + spec.unit : ''}</div>`
       },
     }),
-    grid: grid(ctx, false),
-    xAxis: catAxis(ctx, cats, { axisLabel: axisLabel(ctx, { interval: 0, width: 80, overflow: 'break', lineHeight: 14 }) }),
+    grid: { ...grid(ctx, false), top: ctx.compact ? 14 : 24 },
+    xAxis: catAxis(ctx, cats, { axisLabel: axisLabel(ctx, { interval: 0, width: 84, overflow: 'break', lineHeight: 15, hideOverlap: false }) }),
     yAxis: valAxis(ctx, spec),
     series: [
-      { name: '_base', type: 'bar', stack: 'w', data: base, itemStyle: { color: 'transparent' }, emphasis: { disabled: true }, tooltip: { show: false } },
-      {
-        name: 'up',
-        type: 'bar',
-        stack: 'w',
-        data: up,
-        barCategoryGap: '30%',
-        itemStyle: { borderRadius: r, color: vGrad(c, alpha(c, 0.4)), shadowBlur: 10, shadowColor: alpha(c, 0.3) },
-        animationDelay: (i: number) => i * 140,
-      },
-      {
-        name: 'down',
-        type: 'bar',
-        stack: 'w',
-        data: down,
-        itemStyle: { borderRadius: r, color: vGrad(TONE.success, alpha(TONE.success, 0.4)) },
-        animationDelay: (i: number) => i * 140,
-      },
+      { name: '_base', type: 'bar', stack: 'w', data: baseS, itemStyle: { color: 'transparent' }, emphasis: { disabled: true }, tooltip: { show: false } },
+      { name: 'up', type: 'bar', stack: 'w', data: up, barCategoryGap: '34%', itemStyle: { borderRadius: r, color: C.ink20 } },
+      { name: 'down', type: 'bar', stack: 'w', data: down, itemStyle: { borderRadius: r, color: C.green } },
       {
         name: 'Итого',
         type: 'bar',
         stack: 'w',
         data: totals,
-        itemStyle: {
-          borderRadius: r,
-          color: vGrad(TONE_SOFT[s?.tone ?? 'money'], c),
-          shadowBlur: 24,
-          shadowColor: alpha(c, 0.6),
-        },
+        itemStyle: { borderRadius: r, color: C.ink },
         label: {
           show: !ctx.compact,
           position: 'top',
-          color: TONE_SOFT[s?.tone ?? 'money'],
+          color: C.ink,
           fontFamily: FONT,
-          fontWeight: 600,
+          fontWeight: 700,
           fontSize: 13,
           formatter: (p: any) => (p.value === '-' ? '' : fmtNum(p.value, 1)),
         },
-        animationDelay: () => steps.length * 140 + 100,
       },
     ],
   }
 }
-const baseOpt = base
 
 function sankey(spec: ChartSpec, ctx: BuildCtx): Opt {
-  const nodes = (spec.nodes ?? []).map((n, i) => {
-    const c = TONE[n.tone ?? SERIES_ORDER[i % SERIES_ORDER.length]]
-    return { name: n.name, itemStyle: { color: c, borderColor: c, shadowBlur: 12, shadowColor: alpha(c, 0.5) } }
-  })
-  // nodes may be omitted — derive from links
-  if (!nodes.length) {
-    const names = new Set<string>()
-    spec.links?.forEach((l) => (names.add(l.source), names.add(l.target)))
-    ;[...names].forEach((name, i) => {
-      const c = TONE[SERIES_ORDER[i % SERIES_ORDER.length]]
-      nodes.push({ name, itemStyle: { color: c, borderColor: c, shadowBlur: 12, shadowColor: alpha(c, 0.5) } })
-    })
+  const names: string[] = spec.nodes?.length ? spec.nodes.map((n) => n.name) : []
+  if (!names.length) {
+    const set = new Set<string>()
+    spec.links?.forEach((l) => (set.add(l.source), set.add(l.target)))
+    names.push(...set)
   }
+  const toneByName = new Map(spec.nodes?.map((n) => [n.name, n.tone]))
+  const nodes = names.map((name) => {
+    const c = isGreen(toneByName.get(name)) ? C.green : C.ink70
+    return { name, itemStyle: { color: c, borderColor: c } }
+  })
   return {
-    ...base(ctx),
+    ...base(),
     tooltip: tooltip(ctx, { trigger: 'item' }),
     series: [
       {
@@ -368,17 +319,17 @@ function sankey(spec: ChartSpec, ctx: BuildCtx): Opt {
         data: nodes,
         links: spec.links,
         left: 4,
-        right: ctx.compact ? 70 : 120,
+        right: ctx.compact ? 70 : 130,
         top: 8,
         bottom: 8,
-        nodeWidth: ctx.compact ? 8 : 12,
+        nodeWidth: ctx.compact ? 8 : 10,
         nodeGap: ctx.compact ? 6 : 12,
         nodeAlign: 'justify',
         draggable: false,
-        emphasis: { focus: 'adjacency', lineStyle: { opacity: 0.6 } },
+        emphasis: { focus: 'adjacency', lineStyle: { opacity: 0.4 } },
         itemStyle: { borderRadius: 4 },
-        lineStyle: { color: 'gradient', curveness: 0.5, opacity: 0.32 },
-        label: { color: INK[100], fontFamily: FONT, fontSize: ctx.compact ? 10.5 : 12.5 },
+        lineStyle: { color: C.ink20, curveness: 0.5, opacity: 0.35 },
+        label: { color: C.ink, fontFamily: FONT, fontSize: ctx.compact ? 11 : 13 },
       },
     ],
   }
@@ -396,11 +347,11 @@ function pie(spec: ChartSpec, ctx: BuildCtx): Opt {
   }
   const total = data.reduce((a, d) => a + d.value, 0)
   return {
-    ...base(ctx),
+    ...base(),
     tooltip: tooltip(ctx, {
       trigger: 'item',
       formatter: (p: any) =>
-        `<div style="font-weight:500">${p.name}</div><div style="font-size:15px;margin-top:2px">${fmtNum(p.value, 2)}${spec.unit ? ' ' + spec.unit : ''} <span style="color:${INK[300]}">· ${p.percent}%</span></div>`,
+        `<div style="color:${C.ink70}">${p.name}</div><div style="font-size:15px;font-weight:600;margin-top:2px">${fmtNum(p.value, 2)}${spec.unit ? ' ' + spec.unit : ''} <span style="color:${C.ink45};font-weight:400">· ${p.percent}%</span></div>`,
     }),
     legend: ctx.compact
       ? undefined
@@ -409,10 +360,10 @@ function pie(spec: ChartSpec, ctx: BuildCtx): Opt {
           right: 0,
           top: 'middle',
           icon: 'circle',
-          itemWidth: 9,
-          itemHeight: 9,
+          itemWidth: 8,
+          itemHeight: 8,
           itemGap: 10,
-          textStyle: { color: INK[200], fontFamily: FONT, fontSize: 12.5 },
+          textStyle: { color: C.ink70, fontFamily: FONT, fontSize: 13 },
         },
     graphic: [
       {
@@ -421,8 +372,8 @@ function pie(spec: ChartSpec, ctx: BuildCtx): Opt {
         top: 'middle',
         style: {
           text: `${fmtNum(total, 1)}\n${spec.unit ?? 'всего'}`,
-          fill: INK[100],
-          font: `600 ${ctx.compact ? 14 : 20}px ${FONT}`,
+          fill: C.ink,
+          font: `700 ${ctx.compact ? 14 : 20}px ${FONT}`,
           align: 'center',
           lineHeight: ctx.compact ? 16 : 24,
         },
@@ -431,48 +382,63 @@ function pie(spec: ChartSpec, ctx: BuildCtx): Opt {
     series: [
       {
         type: 'pie',
-        radius: ctx.compact ? ['55%', '85%'] : ['56%', '84%'],
+        radius: ctx.compact ? ['55%', '85%'] : ['58%', '84%'],
         center: ctx.compact ? ['50%', '50%'] : ['30%', '50%'],
-        padAngle: 2,
-        itemStyle: { borderRadius: 8, borderColor: INK[900], borderWidth: 2 },
+        padAngle: 1.5,
+        itemStyle: { borderRadius: 6, borderColor: C.card, borderWidth: 2 },
         label: { show: false },
-        emphasis: { scale: true, scaleSize: 6, itemStyle: { shadowBlur: 24, shadowColor: 'rgba(0,0,0,.5)' } },
-        data: data.map((d, i) => {
-          const c = TONE[d.tone ?? SERIES_ORDER[i % SERIES_ORDER.length]]
-          return { ...d, itemStyle: { color: vGrad(TONE_SOFT[d.tone ?? SERIES_ORDER[i % SERIES_ORDER.length]], c) } }
-        }),
-        animationType: 'scale',
-        animationEasing: 'elasticOut',
+        emphasis: { scale: false },
+        data: data.map((d, i) => ({ ...d, itemStyle: { color: isGreen(d.tone) ? C.green : MIXED[i % MIXED.length] } })),
       },
     ],
   }
 }
 
+/** true when positive values span more than ~1.5 orders of magnitude → log axis reads better */
+function wideRange(vals: number[]): boolean {
+  const pos = vals.filter((v) => Number.isFinite(v) && v > 0)
+  if (pos.length < 3 || pos.length !== vals.filter(Number.isFinite).length) return false
+  return Math.max(...pos) / Math.min(...pos) > 30
+}
+
 function scatter(spec: ChartSpec, ctx: BuildCtx): Opt {
   const series = spec.series ?? []
   const lg = legend(ctx, series.length)
+  const xs = series.flatMap((s) => (s.data as any[]).map((p) => (Array.isArray(p) ? Number(p[0]) : NaN)))
+  const logX = wideRange(xs)
   return {
-    ...base(ctx),
+    ...base(),
     tooltip: tooltip(ctx, {
       trigger: 'item',
-      formatter: (p: any) =>
-        `<div style="font-weight:500">${p.seriesName}</div><div style="margin-top:2px;color:${INK[200]}">${Array.isArray(p.value) ? p.value.map((v: number) => fmtNum(v, 2)).join(' · ') : fmtNum(p.value, 2)}</div>`,
+      formatter: (p: any) => {
+        const v = Array.isArray(p.value) ? p.value : [p.value]
+        const name = v.length > 2 && typeof v[2] === 'string' ? `<div style="font-weight:600;max-width:260px;white-space:normal">${v[2]}</div>` : ''
+        return `${name}<div style="color:${C.ink70};margin-top:2px">${p.seriesName}</div><div style="margin-top:2px">${v
+          .slice(0, 2)
+          .map((x: number) => fmtNum(x, 2))
+          .join(' · ')}</div>`
+      },
     }),
     legend: lg,
     grid: grid(ctx, !!lg),
-    xAxis: valAxis(ctx, { ...spec, unit: undefined }, { scale: true, splitLine: { show: false }, axisLine: { show: true, lineStyle: { color: alpha(INK[200], 0.14) } } }),
+    xAxis: valAxis(
+      ctx,
+      { ...spec, unit: undefined },
+      logX
+        ? { type: 'log', logBase: 10, splitLine: { show: false }, axisLine: { show: true, lineStyle: { color: C.line } } }
+        : { scale: true, splitLine: { show: false }, axisLine: { show: true, lineStyle: { color: C.line } } },
+    ),
     yAxis: valAxis(ctx, spec, { scale: true }),
     series: series.map((s, i) => {
-      const c = TONE[toneOf(s, i)]
+      const c = colourOf(series, i)
       return {
         name: s.name,
         type: 'scatter',
         data: s.data,
-        symbolSize: ctx.compact ? 8 : 13,
-        itemStyle: { color: alpha(c, 0.85), borderColor: TONE_SOFT[toneOf(s, i)], borderWidth: 1, shadowBlur: 16, shadowColor: alpha(c, 0.7) },
-        emphasis: { scale: 1.5 },
+        symbolSize: ctx.compact ? 8 : 12,
+        itemStyle: { color: c, borderColor: C.card, borderWidth: 1.5 },
+        emphasis: { scale: 1.3 },
         markLine: i === 0 ? markLine(ctx) : undefined,
-        animationDelay: (idx: number) => idx * 20,
       }
     }),
   }
@@ -485,29 +451,29 @@ function heatmap(spec: ChartSpec, ctx: BuildCtx): Opt {
   const max = Math.max(...vals)
   const diverging = min < 0
   const lim = diverging ? Math.max(Math.abs(min), Math.abs(max), 0.01) : max
-  const showLabels = !ctx.compact && m.x.length * m.y.length <= 100
+  const showLabels = !ctx.compact && m.x.length * m.y.length <= 64
   return {
-    ...base(ctx),
+    ...base(),
     tooltip: tooltip(ctx, {
       trigger: 'item',
       formatter: (p: any) =>
-        `<div style="color:${INK[300]};font-size:12px">${m.y[p.value[1]]} × ${m.x[p.value[0]]}</div><div style="font-size:16px;font-weight:600;margin-top:2px">${diverging ? 'r = ' : ''}${fmtNum(p.value[2], 2)}</div>`,
+        `<div style="color:${C.ink70}">${m.y[p.value[1]]} × ${m.x[p.value[0]]}</div><div style="font-size:15px;font-weight:600;margin-top:2px">${diverging ? 'r = ' : ''}${fmtNum(p.value[2], 2)}</div>`,
     }),
-    grid: { left: 4, right: ctx.compact ? 4 : 64, top: 8, bottom: 4, containLabel: true },
+    grid: { left: 4, right: ctx.compact ? 4 : 56, top: 8, bottom: 4, containLabel: true },
     xAxis: {
       type: 'category',
       data: m.x,
       axisLine: { show: false },
       axisTick: { show: false },
       splitArea: { show: false },
-      axisLabel: axisLabel(ctx, { rotate: m.x.length > 6 ? 35 : 0, width: 90, overflow: 'truncate', interval: 0 }),
+      axisLabel: axisLabel(ctx, { rotate: m.x.length > 6 ? 35 : 0, interval: 0, hideOverlap: false }),
     },
     yAxis: {
       type: 'category',
       data: m.y,
       axisLine: { show: false },
       axisTick: { show: false },
-      axisLabel: axisLabel(ctx, { width: 120, overflow: 'truncate', interval: 0 }),
+      axisLabel: axisLabel(ctx, { interval: 0, hideOverlap: false }),
     },
     visualMap: {
       min: diverging ? -lim : 0,
@@ -517,33 +483,26 @@ function heatmap(spec: ChartSpec, ctx: BuildCtx): Opt {
       right: 0,
       top: 'middle',
       itemHeight: 140,
-      itemWidth: 10,
+      itemWidth: 8,
       show: !ctx.compact,
-      textStyle: { color: INK[300], fontFamily: FONT, fontSize: 11 },
+      textStyle: { color: C.ink45, fontFamily: FONT, fontSize: 12 },
       formatter: (v: number) => fmtNum(v, 1),
-      inRange: {
-        color: diverging
-          ? [TONE.danger, alpha(TONE.danger, 0.45), INK[700], alpha(TONE.success, 0.45), TONE.success]
-          : [INK[700], alpha(TONE.data, 0.5), TONE.data, TONE_SOFT.data],
-      },
+      inRange: { color: diverging ? [C.ink70, C.ink20, C.paper, C.greenLine, C.green] : RAMP },
     },
     series: [
       {
         type: 'heatmap',
         data: m.values,
-        itemStyle: { borderRadius: ctx.compact ? 3 : 7, borderColor: INK[900], borderWidth: ctx.compact ? 1.5 : 3 },
+        itemStyle: { borderRadius: ctx.compact ? 3 : 6, borderColor: C.card, borderWidth: ctx.compact ? 1.5 : 3 },
         label: {
           show: showLabels,
-          color: INK[100],
+          color: C.ink,
           fontFamily: FONT,
           fontSize: 11,
           formatter: (p: any) => fmtNum(p.value[2], 2),
-          textShadowBlur: 4,
-          textShadowColor: 'rgba(0,0,0,.6)',
         },
-        emphasis: { itemStyle: { borderColor: INK[100], borderWidth: 1.5, shadowBlur: 16, shadowColor: 'rgba(0,0,0,.6)' } },
+        emphasis: { itemStyle: { borderColor: C.ink, borderWidth: 1.5 } },
         progressive: 0,
-        animationDelay: (i: number) => i * 6,
       },
     ],
   }
@@ -552,10 +511,9 @@ function heatmap(spec: ChartSpec, ctx: BuildCtx): Opt {
 function gauge(spec: ChartSpec, ctx: BuildCtx): Opt {
   const v = spec.value ?? Number((spec.series?.[0]?.data as number[])?.[0] ?? 0)
   const max = spec.max ?? 100
-  const t: Tone = spec.series?.[0]?.tone ?? (v / max > 0.66 ? 'danger' : v / max > 0.4 ? 'warning' : 'success')
-  const c = TONE[t]
+  const c = isGreen(spec.series?.[0]?.tone) ? C.green : C.ink
   return {
-    ...base(ctx),
+    ...base(),
     series: [
       {
         type: 'gauge',
@@ -565,32 +523,21 @@ function gauge(spec: ChartSpec, ctx: BuildCtx): Opt {
         endAngle: -35,
         radius: '92%',
         center: ['50%', '58%'],
-        progress: {
-          show: true,
-          roundCap: true,
-          width: ctx.compact ? 10 : 16,
-          itemStyle: { color: hGrad(TONE_SOFT[t], c), shadowBlur: 18, shadowColor: alpha(c, 0.6) },
-        },
-        axisLine: { roundCap: true, lineStyle: { width: ctx.compact ? 10 : 16, color: [[1, alpha(INK[200], 0.08)]] } },
+        progress: { show: true, roundCap: true, width: ctx.compact ? 8 : 12, itemStyle: { color: c } },
+        axisLine: { roundCap: true, lineStyle: { width: ctx.compact ? 8 : 12, color: [[1, C.line]] } },
         pointer: { show: false },
         axisTick: { show: false },
         splitLine: { show: false },
         axisLabel: { show: false },
         anchor: { show: false },
-        title: {
-          show: !!spec.unit,
-          offsetCenter: [0, ctx.compact ? '30%' : '28%'],
-          color: INK[300],
-          fontFamily: FONT,
-          fontSize: ctx.compact ? 11 : 13,
-        },
+        title: { show: !!spec.unit, offsetCenter: [0, ctx.compact ? '30%' : '28%'], color: C.ink45, fontFamily: FONT, fontSize: ctx.compact ? 11 : 13 },
         detail: {
-          valueAnimation: true,
+          valueAnimation: false,
           offsetCenter: [0, '-4%'],
-          color: INK[50],
+          color: C.ink,
           fontFamily: FONT,
-          fontWeight: 600,
-          fontSize: ctx.compact ? 22 : 36,
+          fontWeight: 700,
+          fontSize: ctx.compact ? 22 : 34,
           formatter: (x: number) => fmtNum(x, 1),
         },
         data: [{ value: v, name: spec.unit ?? '' }],
@@ -601,7 +548,7 @@ function gauge(spec: ChartSpec, ctx: BuildCtx): Opt {
 
 function histogram(spec: ChartSpec, ctx: BuildCtx): Opt {
   const s = spec.series?.[0]
-  const c = TONE[s?.tone ?? 'ai']
+  const c = isGreen(s?.tone) ? C.green : C.ink45
   let cats: string[]
   let counts: number[]
   let centers: number[] = []
@@ -619,7 +566,7 @@ function histogram(spec: ChartSpec, ctx: BuildCtx): Opt {
     centers = counts.map((_, i) => lo + w * (i + 0.5))
     cats = centers.map((v) => fmtNum(v, 1))
   }
-  // map numeric marks to nearest bin index
+  // map numeric marks to the nearest bin index
   const marks = ctx.marks?.map((m) => {
     if (typeof m.value !== 'number' || !centers.length) return m
     let best = 0
@@ -629,9 +576,9 @@ function histogram(spec: ChartSpec, ctx: BuildCtx): Opt {
     return { ...m, value: cats[best] }
   })
   return {
-    ...base(ctx),
-    tooltip: tooltip(ctx, { axisPointer: { type: 'shadow', shadowStyle: { color: alpha(INK[200], 0.05) } } }),
-    grid: { ...grid(ctx, false), top: marks?.length ? 26 : grid(ctx, false).top },
+    ...base(),
+    tooltip: tooltip(ctx, { axisPointer: { type: 'shadow', shadowStyle: { color: alpha(C.ink, 0.03) } } }),
+    grid: { ...grid(ctx, false), top: marks?.length ? 28 : grid(ctx, false).top },
     xAxis: catAxis(ctx, cats),
     yAxis: valAxis(ctx, { ...spec, unit: undefined }),
     series: [
@@ -639,10 +586,9 @@ function histogram(spec: ChartSpec, ctx: BuildCtx): Opt {
         name: s?.name ?? 'частота',
         type: 'bar',
         data: counts,
-        barCategoryGap: '8%',
-        itemStyle: { borderRadius: [5, 5, 1, 1], color: vGrad(c, alpha(c, 0.25)), shadowBlur: 10, shadowColor: alpha(c, 0.35) },
+        barCategoryGap: '10%',
+        itemStyle: { borderRadius: [4, 4, 0, 0], color: c },
         markLine: markLine({ ...ctx, marks }),
-        animationDelay: (i: number) => i * 25,
       },
     ],
   }
@@ -654,20 +600,20 @@ function radar(spec: ChartSpec, ctx: BuildCtx): Opt {
   const max = spec.max ?? 100
   const lg = legend(ctx, series.length)
   return {
-    ...base(ctx),
+    ...base(),
     tooltip: tooltip(ctx, { trigger: 'item' }),
     legend: lg ? { ...lg, top: 'bottom' } : undefined,
     radar: {
       indicator: names.map((name) => ({ name, max })),
-      radius: ctx.compact ? '66%' : '68%',
+      radius: ctx.compact ? '56%' : '60%',
       center: ['50%', lg ? '46%' : '52%'],
       splitNumber: 4,
       shape: 'polygon',
-      axisName: { color: INK[200], fontFamily: FONT, fontSize: ctx.compact ? 10.5 : 12.5 },
-      axisNameGap: ctx.compact ? 4 : 8,
-      splitLine: { lineStyle: { color: alpha(INK[200], 0.1) } },
-      splitArea: { areaStyle: { color: [alpha(INK[200], 0.015), alpha(INK[200], 0.035)] } },
-      axisLine: { lineStyle: { color: alpha(INK[200], 0.1) } },
+      axisName: { color: C.ink70, fontFamily: FONT, fontSize: ctx.compact ? 11 : 12 },
+      axisNameGap: 6,
+      splitLine: { lineStyle: { color: C.line } },
+      splitArea: { show: false },
+      axisLine: { lineStyle: { color: C.line } },
     },
     series: [
       {
@@ -675,16 +621,13 @@ function radar(spec: ChartSpec, ctx: BuildCtx): Opt {
         symbol: 'circle',
         symbolSize: ctx.compact ? 3 : 5,
         data: series.map((s, i) => {
-          const c = TONE[toneOf(s, i, 'success')]
+          const c = series.length === 1 ? C.green : colourOf(series, i)
           return {
             name: s.name,
             value: s.data,
-            lineStyle: { color: c, width: 2, shadowBlur: 12, shadowColor: alpha(c, 0.6) },
+            lineStyle: { color: c, width: 2 },
             itemStyle: { color: c },
-            areaStyle: { color: new echarts.graphic.RadialGradient(0.5, 0.5, 1, [
-              { offset: 0, color: alpha(c, 0.1) },
-              { offset: 1, color: alpha(c, 0.45) },
-            ]) },
+            areaStyle: { color: alpha(c, 0.12) },
           }
         }),
       },

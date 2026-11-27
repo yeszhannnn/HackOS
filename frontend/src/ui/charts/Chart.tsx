@@ -1,4 +1,4 @@
-/** Owner: UI. Renders a ChartSpec with ECharts in the Qala "Aurora Steppe" theme. Signature is shared — keep it stable. */
+/** Owner: UI. Renders a ChartSpec with ECharts in the Qala light theme (no animation). Signature is shared — keep it stable. */
 import { memo, useMemo } from 'react'
 import ReactEChartsCore from 'echarts-for-react/lib/core'
 import * as echarts from 'echarts/core'
@@ -64,13 +64,10 @@ export interface ChartProps {
   hideHeader?: boolean
 }
 
-const reduceMotion =
-  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-
 function Chart({ spec, height, compact = false, className, marks, hideHeader }: ChartProps) {
   const h = height ?? (compact ? 150 : 240)
   const option = useMemo(
-    () => buildOption(spec, { compact, marks, animate: !reduceMotion }),
+    () => buildOption(spec, { compact, marks }),
     [spec, compact, marks],
   )
   const ok = hasData(spec)
@@ -80,12 +77,12 @@ function Chart({ spec, height, compact = false, className, marks, hideHeader }: 
       {!hideHeader && (spec.title || spec.subtitle) && (
         <figcaption className={cn('flex flex-col gap-0.5', compact ? 'mb-1' : 'mb-2')}>
           {spec.title && (
-            <span className={cn('font-medium text-ink-100', compact ? 'text-[13px] leading-tight' : 'text-[15px]')}>
+            <span className={cn('text-ink', compact ? 'text-label' : 'text-h2')}>
               {spec.title}
-              {spec.unit && !compact && <span className="ml-1.5 text-ink-300 font-normal">· {spec.unit}</span>}
+              {spec.unit && !compact && <span className="ml-1.5 text-body font-normal text-ink-45">{spec.unit}</span>}
             </span>
           )}
-          {spec.subtitle && !compact && <span className="text-[13px] text-ink-300">{spec.subtitle}</span>}
+          {spec.subtitle && !compact && <span className="text-caption text-ink-70">{spec.subtitle}</span>}
         </figcaption>
       )}
       {ok ? (
@@ -99,7 +96,7 @@ function Chart({ spec, height, compact = false, className, marks, hideHeader }: 
         />
       ) : (
         <div
-          className="flex items-center justify-center rounded-2xl border border-dashed border-ink-600/60 text-[14px] text-ink-300"
+          className="flex items-center justify-center rounded-md border border-dashed border-line-strong text-body text-ink-45"
           style={{ height: h }}
         >
           Нет данных для графика
@@ -108,8 +105,7 @@ function Chart({ spec, height, compact = false, className, marks, hideHeader }: 
       {spec.source && (
         <span
           className={cn(
-            'mt-1.5 truncate font-mono text-ink-400',
-            compact ? 'text-[10.5px]' : 'text-[11.5px]',
+            'mt-2 truncate text-caption text-ink-45',
           )}
           title={spec.source}
         >
