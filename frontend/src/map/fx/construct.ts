@@ -200,7 +200,14 @@ function buildOne(kind: BuildKind, lon: number, lat: number, heading: number, de
   const accents = mk(true)
   // scaffold: thin green envelope edges + floor rings
   const scaffold = new PolylineCollection({ modelMatrix: frame })
-  const sMat = Material.fromType('Color', { color: Color.fromCssColorString(C.green).withAlpha(0.85) })
+  // each polyline owns (and destroys) its material — never share one instance between polylines
+  const sCol = Color.fromCssColorString(C.green).withAlpha(0.85)
+  const sMats: Material[] = []
+  const sMat = () => {
+    const m = Material.fromType('Color', { color: sCol.clone() })
+    sMats.push(m)
+    return m
+  }
   const xs = spec.parts.filter((p) => p.s !== 'sphere' && p.h > 3)
   const env = xs.length ? xs : spec.parts
   const minX = Math.min(...env.map((p) => p.x - p.w / 2)) - 1.5
@@ -211,8 +218,8 @@ function buildOne(kind: BuildKind, lon: number, lat: number, heading: number, de
   const ring = (z: number) => [
     new Cartesian3(minX, minY, z), new Cartesian3(maxX, minY, z), new Cartesian3(maxX, maxY, z), new Cartesian3(minX, maxY, z), new Cartesian3(minX, minY, z),
   ]
-  for (let z = 0; z <= topZ; z += Math.max(3.5, topZ / 8)) scaffold.add({ positions: ring(z), width: 1.5, material: sMat })
-  for (const [x, y] of [[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]]) scaffold.add({ positions: [new Cartesian3(x, y, 0), new Cartesian3(x, y, topZ)], width: 2, material: sMat })
+  for (let z = 0; z <= topZ; z += Math.max(3.5, topZ / 8)) scaffold.add({ positions: ring(z), width: 1.5, material: sMat() })
+  for (const [x, y] of [[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]]) scaffold.add({ positions: [new Cartesian3(x, y, 0), new Cartesian3(x, y, topZ)], width: 2, material: sMat() })
   core.scene.primitives.add(scaffold)
   // construction plot: a quiet green-tinted footprint
   const ringMat = discMaterial(Color.fromCssColorString(C.green).withAlpha(0.16), 0.35)
@@ -244,7 +251,8 @@ function buildOne(kind: BuildKind, lon: number, lat: number, heading: number, de
       p.modelMatrix = Matrix4.multiplyByTranslation(frame, new Cartesian3(0, 0, -(H + 2) * (1 - bk)), p.modelMatrix)
     }
     // scaffold fades 2.6–3.6 s
-    sMat.uniforms.color.alpha = 0.9 * (1 - Math.max(0, Math.min(1, (e - 2.6) / 1)))
+    const fade = 0.9 * (1 - Math.max(0, Math.min(1, (e - 2.6) / 1)))
+    for (const m of sMats) m.uniforms.color.alpha = fade
   }, () => {
     scaffold.show = false
     if (labelId && !disposed)

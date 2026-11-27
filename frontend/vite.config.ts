@@ -27,5 +27,18 @@ export default defineConfig({
     port: 5173,
     proxy: { '/api': { target: 'http://localhost:8000', changeOrigin: true } },
   },
-  build: { chunkSizeWarningLimit: 6000 },
+  build: {
+    chunkSizeWarningLimit: 6000,
+    // Cesium and ECharts change rarely: separate files cache independently and download in parallel
+    rolldownOptions: {
+      output: {
+        advancedChunks: {
+          groups: [
+            { name: 'cesium', test: /node_modules[\\/](cesium|@cesium|resium)/ },
+            { name: 'echarts', test: /node_modules[\\/](echarts|zrender|echarts-for-react)/ },
+          ],
+        },
+      },
+    },
+  },
 })
