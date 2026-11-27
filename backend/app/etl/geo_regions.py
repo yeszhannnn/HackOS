@@ -10,7 +10,7 @@ import json
 
 from shapely.geometry import MultiPolygon, shape
 
-from app.etl.base import FRONT_DATA, SNAPSHOT, Ctx, Source, http_get, update_source, upsert_df
+from app.etl.base import FRONT_DATA, ON_VERCEL, Ctx, Source, http_get, read_json, snapshot_write_path, update_source, upsert_df
 
 API = "https://www.geoboundaries.org/api/current/gbOpen/KAZ/ADM1/"
 SNAP = "geo/kaz_adm1_geoboundaries.geojson"
@@ -41,8 +41,7 @@ NAMES = {  # ISO → (ru, kz)
 def fetch(ctx: Ctx) -> None:
     meta = http_get(API, ctx=ctx, cache=False)
     raw = http_get(meta["simplifiedGeometryGeoJSON"], ctx=ctx, as_json=False)
-    (SNAPSHOT / SNAP).parent.mkdir(parents=True, exist_ok=True)
-    (SNAPSHOT / SNAP).write_bytes(raw)
+    snapshot_write_path(SNAP).write_bytes(raw)
     ctx.say("fetch", f"geoBoundaries KAZ ADM1 ({meta.get('boundaryYearRepresented')})", rows=int(meta["admUnitCount"]),
             source="geoboundaries_kaz_adm1")
 
@@ -55,7 +54,7 @@ def _round(c, nd=4):
 
 def load(c, ctx: Ctx) -> int:
     import pandas as pd
-    gj = json.loads((SNAPSHOT / SNAP).read_text())
+    gj = read_json(SNAP)
     rows, feats = [], []
     for f in gj["features"]:
         code = f["properties"]["shapeISO"]
@@ -67,13 +66,14 @@ def load(c, ctx: Ctx) -> int:
         feats.append({"type": "Feature", "properties": {"code": code, "name_ru": ru, "name_kz": kz},
                       "geometry": {"type": g.geom_type, "coordinates": _round(json.loads(json.dumps(g.__geo_interface__))["coordinates"])}})
     n = upsert_df(c, "core.regions", pd.DataFrame(rows), ["code"], geom_cols={"geom": 4326})
-    FRONT_DATA.mkdir(parents=True, exist_ok=True)
-    (FRONT_DATA / "kz_regions.geojson").write_text(json.dumps(
-        {"type": "FeatureCollection", "metadata": {"source": "geoBoundaries gbOpen KAZ ADM1 (2017, pre-2022 reform)"},
-         "features": feats}, ensure_ascii=False, separators=(",", ":")))
+    if not ON_VERCEL:
+        FRONT_DATA.mkdir(parents=True, exist_ok=True)
+        (FRONT_DATA / "kz_regions.geojson").write_text(json.dumps(
+            {"type": "FeatureCollection", "metadata": {"source": "geoBoundaries gbOpen KAZ ADM1 (2017, pre-2022 reform)"},
+             "features": feats}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     update_source(c, "geoboundaries_kaz_adm1", rows=len(rows), period="2017 (до реформы 2022)", quality=1.0,
                   status="offline_snapshot" if ctx.offline else "ok")
-    ctx.say("load", "core.regions + kz_regions.geojson", rows=len(rows), source="geoboundaries_kaz_adm1")
+    ctx.say("load", "core.regions", rows=len(rows), source="geoboundaries_kaz_adm1")
     return n
 
 

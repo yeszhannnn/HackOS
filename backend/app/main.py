@@ -5,28 +5,18 @@ Routers by owner:
   routers/analytics.py — models: plume, NMU forecast, correlations, scenarios
   routers/agent.py     — AI agent (GPT-6 Luna, tool calling, SSE)
 """
-from contextlib import asynccontextmanager
-
 import secrets
 
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.config import settings
-from app.db import open_pool
+from app.db import readiness
 from app.routers import agent, analytics, data
 
 
-@asynccontextmanager
-async def lifespan(_: FastAPI):
-    try:
-        open_pool()
-    except Exception as e:  # noqa: BLE001 — keep the API up (health, docs) even if the DB is not reachable yet
-        print("database not reachable at startup:", type(e).__name__, e)
-    yield
-
-
-app = FastAPI(title="Qala AI", version="1.0", lifespan=lifespan)
+app = FastAPI(title="Qala AI", version="1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -59,10 +49,20 @@ def bootstrap(x_admin_token: str = Header(default="")) -> dict:
         c.execute(pgsql.SQL(verb + " ROLE qala_reader LOGIN PASSWORD {}").format(pgsql.Literal(settings.reader_password)))
     apply_schema()
     res = run(offline=True)
+    failed = [source for source, rows in res.items() if rows is None]
+    if failed:
+        raise HTTPException(500, detail={"sources_failed": failed})
     load_insights()
-    return {"ok": True, "rows": {k: v for k, v in res.items()}}
+    return {"ok": True, "rows": res}
 
 
 @app.get("/api/health")
 def health() -> dict:
     return {"ok": True}
+
+
+@app.get("/api/ready")
+def ready() -> JSONResponse:
+    database = readiness()
+    ok = database == "ready"
+    return JSONResponse({"ok": ok, "database": database}, status_code=200 if ok else 503)

@@ -19,7 +19,7 @@ def pool() -> ConnectionPool:
         if _pool is None:
             _pool = ConnectionPool(
                 settings.database_url_readonly, min_size=0, max_size=6, open=False,
-                kwargs={"row_factory": dict_row, "options": "-c statement_timeout=5000 -c default_transaction_read_only=on"},
+                kwargs={"row_factory": dict_row, "prepare_threshold": None},
                 timeout=5,
             )
             _pool.open(wait=False)
@@ -27,5 +27,8 @@ def pool() -> ConnectionPool:
 
 
 def ro_fetch(sql: str, params: tuple | dict | None = None) -> list[dict[str, Any]]:
-    with pool().connection() as c:
+    # Transaction-scoped settings work with transaction poolers such as Neon.
+    with pool().connection() as c, c.transaction():
+        c.execute("SET TRANSACTION READ ONLY")
+        c.execute("SET LOCAL statement_timeout = '5s'")
         return list(c.execute(sql, params).fetchall())

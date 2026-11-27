@@ -30,7 +30,7 @@ from shapely import wkt as shp_wkt
 from shapely.geometry import Polygon, mapping, shape
 from shapely.ops import transform
 
-from app.etl.base import FRONT_DATA, Ctx, Source, connect, http_get, quality_of, read_csv, update_source, upsert_df, write_csv
+from app.etl.base import FRONT_DATA, ON_VERCEL, Ctx, Source, connect, http_get, quality_of, read_csv, update_source, upsert_df, write_csv
 
 TILE_URL = ("https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/"
             "RegionName=Kazakhstan/quadkey=121312303/part-00075-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz")
@@ -168,7 +168,7 @@ def load(c, ctx: Ctx) -> int:
     update_source(c, "ms_buildings", rows=len(df), period="2014–2024 imagery (release 2026-02-03)", quality=q,
                   status="offline_snapshot" if ctx.offline else "ok")
     ctx.say("load", "core.buildings upserted", rows=len(df), source="ms_buildings")
-    if not (FRONT_DATA / "oskemen_buildings.geojson").exists() or not ctx.offline:
+    if not ON_VERCEL and (not (FRONT_DATA / "oskemen_buildings.geojson").exists() or not ctx.offline):
         write_web_geojson(df, ctx)
     return n
 

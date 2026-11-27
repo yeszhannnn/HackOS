@@ -17,6 +17,7 @@ import io
 import json
 import os
 import random
+import tempfile
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -31,11 +32,13 @@ from app.config import settings
 
 ROOT = Path(__file__).resolve().parents[2]            # backend/
 SNAPSHOT = ROOT / "data" / "snapshot"
-CACHE = ROOT / "data" / "cache"                         # raw HTTP cache (git-ignored, not needed offline)
+ON_VERCEL = os.getenv("VERCEL") == "1"
+WORK_DATA = Path(tempfile.gettempdir()) / "qala-ai" if ON_VERCEL else ROOT / "data"
+SNAPSHOT_WRITES = WORK_DATA / "snapshot"
+CACHE = WORK_DATA / "cache"
 FRONT_DATA = ROOT.parent / "frontend" / "public" / "data"
 SCHEMA_SQL = ROOT / "db" / "schema.sql"
 
-SNAPSHOT.mkdir(parents=True, exist_ok=True)
 CACHE.mkdir(parents=True, exist_ok=True)
 
 UA = "QalaAI-hackathon-ETL/1.0 (educational, non-commercial)"
@@ -219,13 +222,19 @@ def http_get(url: str, params: dict | None = None, *, ctx: Ctx | None = None, re
 
 # ───────────────────────────── snapshot
 def snap_path(name: str) -> Path:
-    return SNAPSHOT / name
+    updated = SNAPSHOT_WRITES / name
+    return updated if updated.exists() else SNAPSHOT / name
+
+
+def snapshot_write_path(name: str) -> Path:
+    path = SNAPSHOT_WRITES / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 def write_csv(name: str, df: pd.DataFrame) -> Path:
     """Write a snapshot CSV (gzip if name ends with .gz)."""
-    p = snap_path(name)
-    p.parent.mkdir(parents=True, exist_ok=True)
+    p = snapshot_write_path(name)
     if name.endswith(".gz"):
         with gzip.open(p, "wt", encoding="utf-8", compresslevel=9) as f:
             df.to_csv(f, index=False)
@@ -242,8 +251,7 @@ def read_csv(name: str, **kw: Any) -> pd.DataFrame:
 
 
 def write_json(name: str, obj: Any) -> Path:
-    p = snap_path(name)
-    p.parent.mkdir(parents=True, exist_ok=True)
+    p = snapshot_write_path(name)
     txt = json.dumps(obj, ensure_ascii=False, default=str)
     if name.endswith(".gz"):
         with gzip.open(p, "wt", encoding="utf-8", compresslevel=9) as f:
@@ -280,14 +288,14 @@ def merge_csv(name: str, new: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
 
 
 def write_meta(source_id: str, **meta: Any) -> None:
-    p = SNAPSHOT / "_meta.json"
-    data = json.loads(p.read_text()) if p.exists() else {}
+    previous = snap_path("_meta.json")
+    data = json.loads(previous.read_text()) if previous.exists() else {}
     data[source_id] = {**data.get(source_id, {}), **meta}
-    p.write_text(json.dumps(data, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    snapshot_write_path("_meta.json").write_text(json.dumps(data, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
 
 
 def read_meta(source_id: str) -> dict:
-    p = SNAPSHOT / "_meta.json"
+    p = snap_path("_meta.json")
     if not p.exists():
         return {}
     return json.loads(p.read_text()).get(source_id, {})
