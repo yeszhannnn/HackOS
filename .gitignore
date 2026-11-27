@@ -10,3 +10,4 @@ __pycache__/
 backend/data/cache/
 frontend/public/cesiumStatic/
 .pytest_cache/
+pitch/shots/
