@@ -1,3 +1,4 @@
+import Logo from '../Logo'
 /** Owner: UI. Floating top bar: two slim white pills so the map keeps its top edge.
  *  Left: wordmark · screen switcher. Right: freshness · A+ · RU/ҚАЗ · autopilot. */
 import { motion } from 'motion/react'
@@ -19,13 +20,9 @@ const SCREENS: { id: Screen; key: DictKey }[] = [
   { id: 'decisions', key: 'decisions' },
 ]
 
-/** The Qala mark: a plain green rounded square with a white Q. */
+/** The Qala mark: dawn over the city. */
 function Mark() {
-  return (
-    <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-sm bg-green text-[15px] font-bold leading-none text-card">
-      Q
-    </span>
-  )
+  return <Logo size={32} className="shrink-0" />
 }
 
 export default function TopBar() {

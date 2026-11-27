@@ -1,3 +1,4 @@
+import Logo from '@/ui/Logo'
 /** Owner: AI agent. Left sidebar chat: Qala AI analyst (tool-calling LLM) driving the 3D map, charts and DI receipts.
  *  Fills the white `.surface` container (ChatDock) — no own background tricks. */
 import { motion } from 'motion/react'
@@ -21,13 +22,7 @@ const COPY = {
 /** The Qala AI mark: a plain green circle with a white Q. No orb, no gradient. */
 export function QalaMark({ size = 32 }: { size?: number }) {
   return (
-    <span
-      aria-hidden
-      className="inline-flex shrink-0 items-center justify-center rounded-full bg-green font-bold text-card"
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.5) }}
-    >
-      Q
-    </span>
+    <Logo size={size} className="shrink-0" />
   )
 }
 

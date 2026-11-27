@@ -1,4 +1,5 @@
 /** Owner: UI. Print-styled report for the akimat: preview overlay → window.print(). */
+import Logo from '../Logo'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
@@ -91,9 +92,7 @@ export default function ReportView() {
                   <div className="text-label text-ink">Qala AI</div>
                   <div className="text-caption text-ink-45">{today}</div>
                 </div>
-                <span aria-hidden className="inline-flex size-8 items-center justify-center rounded-full bg-green text-label font-bold text-card">
-                  Q
-                </span>
+                <Logo size={32} />
               </div>
             </header>
 
