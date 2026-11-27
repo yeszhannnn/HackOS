@@ -14,10 +14,10 @@ export default function AutopilotPill() {
       {ap.running && (
         <motion.div
           key="ap"
-          initial={{ y: -16, opacity: 0, scale: 0.96 }}
+          initial={{ y: 16, opacity: 0, scale: 0.96 }}
           animate={{ y: 0, opacity: 1, scale: 1 }}
-          exit={{ y: -16, opacity: 0, scale: 0.96 }}
-          className="pointer-events-auto absolute left-1/2 top-[92px] z-50 -translate-x-1/2"
+          exit={{ y: 16, opacity: 0, scale: 0.96 }}
+          className="pointer-events-auto absolute bottom-5 left-1/2 z-50 -translate-x-1/2"
           role="status"
           aria-live="polite"
         >

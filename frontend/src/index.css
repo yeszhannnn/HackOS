@@ -376,3 +376,13 @@
 :focus-visible {
   outline-color: var(--color-mint-400);
 }
+
+/* print-only report ("Скачать отчёт для акимата") */
+@media print {
+  @page { size: A4; margin: 14mm; }
+  html, body { background: #fff !important; height: auto !important; }
+  #root { display: none !important; }
+  .qala-report-overlay { position: static !important; inset: auto !important; background: #fff !important; overflow: visible !important; backdrop-filter: none !important; }
+  .qala-report-overlay .qala-noprint { display: none !important; }
+  .qala-report-paper { box-shadow: none !important; margin: 0 !important; max-width: none !important; padding: 0 !important; }
+}

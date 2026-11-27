@@ -82,7 +82,7 @@ def read_series(model: str, var: str, lat: float, lon: float, first_chunk: int |
     with ThreadPoolExecutor(workers) as ex:
         for s in ex.map(job, ch):
             out.append(s)
-    if say:
+    if say and ch:
         say("fetch", f"s3://openmeteo/{model}/{var}: {len(ch)} chunks", rows=sum(len(s) for s in out))
     if not out:
         return pd.Series(dtype="float64", name=var)

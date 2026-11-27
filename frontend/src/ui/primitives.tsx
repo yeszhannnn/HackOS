@@ -206,8 +206,8 @@ export function BigMetric({ m, size = 40, className }: { m: Metric; size?: numbe
           {m.unit ? ` ${m.unit}` : ''}
         </span>
       </div>
-      <div className="flex items-center gap-1.5 text-[14px] leading-snug text-ink-300">
-        <span className="truncate">{m.label}</span>
+      <div className="flex flex-wrap items-center gap-x-1.5 text-[14px] leading-snug text-ink-300">
+        <span>{m.label}</span>
         {m.delta != null && m.delta !== 0 && (
           <span className="tabular shrink-0 text-[13px]" style={{ color: m.delta > 0 ? TONE.danger : TONE.success }}>
             {m.delta > 0 ? '▲' : '▼'} {Math.round(Math.abs(m.delta) * 100)}%

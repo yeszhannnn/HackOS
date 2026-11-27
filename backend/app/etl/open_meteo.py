@@ -222,7 +222,7 @@ def fetch_weather(ctx: Ctx) -> None:
         try:
             js = http_get(FC_URL, {"latitude": OSK_LAT, "longitude": OSK_LON, "hourly": ",".join(W_VARS),
                                    "wind_speed_unit": "ms", "past_days": 7, "forecast_days": 1, "timezone": "UTC"},
-                          ctx=ctx, cache=False, retries=2)
+                          ctx=ctx, cache=False, retries=1)
             df = _hourly_df(js, W_VARS)
             df["model"] = "best_match"
         except RuntimeError:
@@ -270,7 +270,7 @@ def fetch_forecast(ctx: Ctx) -> None:
     try:
         js = http_get(FC_URL, {"latitude": OSK_LAT, "longitude": OSK_LON, "hourly": ",".join(W_VARS),
                                "wind_speed_unit": "ms", "forecast_days": 5, "timezone": "UTC"}, ctx=ctx, cache=False,
-                      retries=2)
+                      retries=1)
         save_payload("open_meteo_forecast", FC_URL, js)
         raw = _hourly_df(js, W_VARS)
         raw["model"] = "best_match"

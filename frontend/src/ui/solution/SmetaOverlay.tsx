@@ -200,7 +200,7 @@ function Body({ s }: { s: SolutionDetail }) {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4">
         <Card className="col-span-2">
           <Chart spec={costSpec} height={230} />
         </Card>
@@ -260,7 +260,7 @@ const Card = ({ children, className = '' }: { children: React.ReactNode; classNa
     whileInView={{ opacity: 1, y: 0 }}
     viewport={{ once: true }}
     transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-    className={`rounded-[22px] border border-white/[0.06] bg-white/[0.025] p-4 ${className}`}
+    className={`min-w-0 rounded-[22px] border border-white/[0.06] bg-white/[0.025] p-4 ${className}`}
   >
     {children}
   </motion.div>
@@ -340,7 +340,7 @@ function RiskMatrix({ risks }: { risks: RiskItem[] }) {
   }
   return (
     <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-[52px_repeat(3,1fr)] gap-1.5">
+      <div className="grid grid-cols-[52px_repeat(3,minmax(0,1fr))] gap-1.5">
         {impacts.map((imp, ii) => (
           <div key={imp} className="contents">
             <div className="flex items-center text-[12px] text-ink-400">{impLabel[imp]}</div>

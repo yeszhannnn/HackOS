@@ -16,3 +16,7 @@ pdfplumber
 shapely
 python-dotenv
 pytest
+omfiles
+fsspec
+aiohttp
+s3fs

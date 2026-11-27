@@ -34,7 +34,7 @@ from app.etl.base import FRONT_DATA, Ctx, Source, connect, http_get, quality_of,
 
 TILE_URL = ("https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/"
             "RegionName=Kazakhstan/quadkey=121312303/part-00075-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz")
-LOCAL_TILE = Path("/tmp/claude-0/-home-user-HackOS/9ae7c2bb-171e-5fee-bff8-cf63e9be80ad/scratchpad/msb/osk.csv.gz")
+LOCAL_TILE = Path(__file__).resolve().parents[2] / "data" / "snapshot" / "scratch_downloads" / "ms_buildings_oskemen_raw.csv.gz"
 
 SOURCES = [Source("ms_buildings", "Microsoft Global ML Building Footprints (Оскемен)", "file",
                   "https://github.com/microsoft/GlobalMLBuildingFootprints", "geo", "ODbL 1.0")]

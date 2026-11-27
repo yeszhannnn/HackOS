@@ -28,6 +28,7 @@ export default function App() {
   const selected = useApp((s) => s.selectedProblem)
   const chatOpen = useApp((s) => s.chatOpen)
   const smeta = useUI((s) => s.smetaOpen)
+  const touring = useUI((s) => s.autopilot.running)
   const problems = useProblems()
 
   // keep the store's problem list in sync (the map and the agent read it from there)
@@ -74,7 +75,7 @@ export default function App() {
               </AnimatePresence>
             </LayoutGroup>
             <AnimatePresence>
-              {onCity && !smeta && <Legend key="legend" offsetLeft={chatOpen ? CHAT_W + 32 : 0} offsetRight={rightW} />}
+              {onCity && !smeta && !touring && !(selected && chatOpen) && <Legend key="legend" offsetLeft={chatOpen ? CHAT_W + 32 : 0} offsetRight={rightW} />}
             </AnimatePresence>
 
             <AnimatePresence>
