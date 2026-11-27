@@ -215,16 +215,15 @@ export async function applyKeyedProviders(viewer: Viewer): Promise<void> {
 let poleCaps: Primitive | null = null
 export function addPoleCaps(viewer: Viewer) {
   if (poleCaps) return
-  const ice = ColorGeometryInstanceAttribute.fromColor(Color.fromCssColorString(SCENE.pole))
   const r = 562000 // pole → 85.05° ≈ 551 km, plus a small overlap
-  const cap = (lat: number, h: number) =>
+  const cap = (lat: number, h: number, hex: string) =>
     new GeometryInstance({
       geometry: new EllipseGeometry({ center: Cartesian3.fromDegrees(0, lat), semiMajorAxis: r, semiMinorAxis: r, height: h, granularity: 0.02, vertexFormat: PerInstanceColorAppearance.FLAT_VERTEX_FORMAT }),
-      attributes: { color: ice },
+      attributes: { color: ColorGeometryInstanceAttribute.fromColor(Color.fromCssColorString(hex)) },
     })
   poleCaps = viewer.scene.primitives.add(
     new Primitive({
-      geometryInstances: [cap(90, 0), cap(-90, 2700)],
+      geometryInstances: [cap(90, 0, SCENE.poleNorth), cap(-90, 2700, SCENE.poleSouth)],
       appearance: new PerInstanceColorAppearance({ flat: true, translucent: false }),
       asynchronous: false,
     }),

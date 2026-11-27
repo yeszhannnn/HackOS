@@ -121,9 +121,11 @@ export const STROKE = 1.75
 export const SCENE = {
   /** space behind the globe = the page itself */
   space: C.paper,
-  /** globe before imagery loads / polar caps outside Web-Mercator */
+  /** globe before imagery loads */
   globe: '#DDE3DF',
-  pole: '#D9E1E3',
+  /** caps over the imagery-less poles: matched to the surrounding satellite tiles (arctic sea / antarctic ice) */
+  poleNorth: '#1A5666',
+  poleSouth: '#E6ECEF',
   /** architectural "clay" model: warm paper, cool paper, quiet industrial */
   clay: '#F1EFEA',
   clayCool: '#E9ECE9',

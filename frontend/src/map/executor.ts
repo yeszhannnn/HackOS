@@ -4,7 +4,7 @@ import type { SceneAction } from '@/types/contracts'
 import { useApp } from '@/store/app'
 import { core } from './core'
 import { flyTo } from './camera'
-import { hourToJulian, currentLocalHour } from './setup'
+import { hourToJulian, currentLocalHour, IMAGERY } from './setup'
 import { setWeather, clearWeather } from './fx/weather'
 import { setPlume, clearPlume, setInversion, clearInversion, setFlood, clearFlood } from './fx/env'
 import { build, clearBuilds } from './fx/construct'
@@ -34,6 +34,9 @@ export function updateNight() {
   // dusk 18–20.5, dawn 4.5–6.5 (late-summer day)
   const n = h >= 12 ? Math.min(1, Math.max(0, (h - 18) / 2.5)) : Math.min(1, Math.max(0, (6.5 - h) / 2))
   setBuildingsNight(n)
+  // the ground dims with the buildings so night reads as one coherent scene
+  const base = core.alive ? core.scene.imageryLayers.get(0) : undefined
+  if (base) base.brightness = IMAGERY.brightness * (1 - 0.62 * n)
 }
 
 /**

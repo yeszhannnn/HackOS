@@ -146,14 +146,30 @@ export function Overlay() {
           rows.push({ it, a, b, px: p.x, py: p.y, r: { x, y, w, h } })
         }
         // ── collision: fixed items first, then by priority
-        const placed: Rect[] = [...readObstacles(root)]
-        for (const row of rows) if (row.r && row.it.priority === undefined) placed.push(row.r)
+        const obs = readObstacles(root)
+        const placed: Rect[] = [...obs]
+        // fixed items slide out from under the side panels (the point itself stays where it is)
+        for (const row of rows) {
+          const r = row.r
+          if (!r || row.it.priority !== undefined) continue
+          for (const o of obs) {
+            if (o.h < H * 0.4 || !hits(o, r)) continue
+            if (o.x + o.w / 2 > W / 2) r.x = Math.max(MARGIN, Math.min(r.x, o.x - PAD - r.w))
+            else r.x = Math.min(W - MARGIN - r.w, Math.max(r.x, o.x + o.w + PAD))
+          }
+          placed.push(r)
+        }
         // labels already on screen keep their place (no flicker while the camera moves)
         const rank = (r: Row) => (r.it.priority ?? 0) + (shown.has(r.it.id) ? 1000 : 0)
         const ranked = rows.filter((r) => r.r && r.it.priority !== undefined).sort((a, b) => rank(b) - rank(a))
         for (const row of ranked) {
-          if (placed.some((p) => hits(p, row.r!))) row.r = null
-          else placed.push(row.r!)
+          // try the natural spot first, then just below / above it
+          const r0 = row.r!
+          const spot = [0, r0.h + 4, -(r0.h + 4)]
+            .map((dy) => ({ ...r0, y: r0.y + dy }))
+            .find((c) => c.y >= MARGIN && c.y + c.h <= H - MARGIN && !placed.some((p) => hits(p, c)))
+          row.r = spot ?? null
+          if (spot) placed.push(spot)
         }
         shown.clear()
         for (const row of rows) if (row.r) shown.add(row.it.id)

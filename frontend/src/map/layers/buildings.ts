@@ -111,10 +111,10 @@ void main() {
   float night = ${u.night};
   float diff = max(dot(n, czm_lightDirectionEC), 0.0);
   float sky = 0.5 + 0.5 * dot(n, upEC);
-  vec3 amb = mix(vec3(0.64, 0.66, 0.65), vec3(0.12, 0.14, 0.17), night);
-  vec3 sun = mix(vec3(0.42, 0.41, 0.39), vec3(0.03, 0.035, 0.05), night);
-  vec3 lit = base * (amb * (0.72 + 0.28 * sky) + sun * diff);
-  lit *= mix(0.8, 1.0, smoothstep(0.0, 7.0, v_h));
+  vec3 amb = mix(vec3(0.79, 0.81, 0.8), vec3(0.12, 0.14, 0.17), night);
+  vec3 sun = mix(vec3(0.4, 0.39, 0.37), vec3(0.03, 0.035, 0.05), night);
+  vec3 lit = base * (amb * (0.75 + 0.25 * sky) + sun * diff);
+  lit *= mix(0.82, 1.0, smoothstep(0.0, 7.0, v_h));
   // quiet warm windows only after dusk
   vec3 tangent = normalize(cross(v_nWC, ${u.up}) + vec3(1e-5));
   float along = dot(v_low, tangent);

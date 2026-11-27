@@ -221,7 +221,7 @@ export function setInversion(enabled: boolean, height = 250) {
   if (!enabled) return
   const g = groundHeight(OSKEMEN.lon, OSKEMEN.lat)
   // a faint translucent sheet: physically a warm-air lid, visually just a quiet plane
-  const mat = lidMaterial(Color.fromCssColorString(SCENE.lid).withAlpha(0.22))
+  const mat = lidMaterial(Color.fromCssColorString(SCENE.lid).withAlpha(0.3))
   const prim = new Primitive({
     geometryInstances: new GeometryInstance({
       geometry: new EllipseGeometry({
