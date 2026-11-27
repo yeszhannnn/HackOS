@@ -1,4 +1,4 @@
-/** Owner: 3D/VFX. Environment overlays: pollution plume (imagery + smoke columns), inversion lid, flood water. */
+/** Owner: 3D/VFX. Environment overlays: pollution plume (grey haze + smoke columns), inversion lid, flood water. Natural tones only. */
 import {
   Cartesian2,
   Cartesian3,
@@ -23,12 +23,12 @@ import {
   type Particle,
 } from 'cesium'
 import type { LonLat } from '@/types/contracts'
-import { api } from '@/lib/api'
+import { C, SCENE } from '@/ui/tokens'
 import { core } from '../core'
 import { EMITTERS, OSKEMEN, RIVERS, densify, distToPolyline, easeOutCubic, enu, pointInPolygon } from '../geo'
 import { groundHeight, minGround } from '../ground'
 import { sprites } from '../icons'
-import { shimmerMaterial, waterMaterial } from '../materials'
+import { lidMaterial, waterMaterial } from '../materials'
 import { addOverlay, removeOverlay, setSplit, useOverlay } from '../overlay'
 import { buildingsWhere, clearTint, tintBuildings } from '../layers/buildings'
 
@@ -65,24 +65,14 @@ const plume: { layer: ImageryLayer | null; prev: ImageryLayer | null; smoke: Par
   inversionH: null,
 }
 
+/** concentration 0..1 → translucent grey haze (denser = darker and more opaque). No heat-map hues. */
+const HAZE_LO = Color.fromCssColorString(SCENE.smokeLight)
+const HAZE_HI = Color.fromCssColorString(SCENE.smoke)
 function ramp(t: number): [number, number, number, number] {
-  // transparent → amber → coral → deep magenta
-  const stops: [number, number, number, number, number][] = [
-    [0, 255, 194, 75, 0],
-    [0.12, 255, 194, 75, 70],
-    [0.4, 255, 150, 90, 150],
-    [0.7, 255, 110, 100, 195],
-    [1, 214, 60, 120, 225],
-  ]
-  for (let i = 1; i < stops.length; i++) {
-    if (t <= stops[i][0]) {
-      const a = stops[i - 1]
-      const b = stops[i]
-      const k = (t - a[0]) / (b[0] - a[0])
-      return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k, a[4] + (b[4] - a[4]) * k]
-    }
-  }
-  return [214, 60, 120, 225]
+  const k = Math.max(0, Math.min(1, t))
+  const c = Color.lerp(HAZE_LO, HAZE_HI, k, new Color())
+  const a = k < 0.06 ? 0 : 40 + 150 * Math.pow(k, 0.8)
+  return [c.red * 255, c.green * 255, c.blue * 255, a]
 }
 
 function gridToCanvas(g: PlumeGrid, refMax: number) {
@@ -111,7 +101,7 @@ function gridToCanvas(g: PlumeGrid, refMax: number) {
   const b = big.getContext('2d')!
   b.imageSmoothingEnabled = true
   b.imageSmoothingQuality = 'high'
-  b.filter = 'blur(4px)'
+  b.filter = 'blur(6px)'
   b.drawImage(src, 0, 0, big.width, big.height)
   return big
 }
@@ -179,8 +169,8 @@ function smoke(scale: number) {
     imageSize: new Cartesian2(55, 55),
     startScale: 0.7,
     endScale: 7,
-    startColor: new Color(0.32, 0.3, 0.29, 0.55),
-    endColor: new Color(0.55, 0.52, 0.48, 0),
+    startColor: Color.fromCssColorString(SCENE.smoke).withAlpha(0.45),
+    endColor: Color.fromCssColorString(SCENE.smokeLight).withAlpha(0),
     updateCallback: (p: Particle, dt: number) => {
       const s = p as unknown as { _sm?: number }
       if (s._sm === undefined) {
@@ -230,7 +220,8 @@ export function setInversion(enabled: boolean, height = 250) {
   plume.inversionH = enabled ? height : null
   if (!enabled) return
   const g = groundHeight(OSKEMEN.lon, OSKEMEN.lat)
-  const mat = shimmerMaterial(Color.fromCssColorString('#9b8cff').withAlpha(1), Color.fromCssColorString('#ffc24b').withAlpha(1))
+  // a faint translucent sheet: physically a warm-air lid, visually just a quiet plane
+  const mat = lidMaterial(Color.fromCssColorString(SCENE.lid).withAlpha(0.22))
   const prim = new Primitive({
     geometryInstances: new GeometryInstance({
       geometry: new EllipseGeometry({
@@ -260,7 +251,7 @@ export function setInversion(enabled: boolean, height = 250) {
     pos: Cartesian3.fromDegrees(OSKEMEN.lon + 0.07, OSKEMEN.lat - 0.035, g + height),
     title: 'Инверсия: «крышка» над городом',
     value: `${Math.round(height)} м`,
-    tone: 'ai',
+    tone: 'data',
     group: 'fx',
   })
   inv.stop = () => {
@@ -353,12 +344,12 @@ export async function setFlood(level: number) {
   core.tween(3.2, (k) => {
     prim.modelMatrix = Matrix4.fromTranslation(Cartesian3.multiplyByScalar(up, (-level - 2) * (1 - easeOutCubic(k)), new Cartesian3()))
   })
-  // tint flooded buildings coral (centroid in polygon / low & near river)
-  setTimeout(() => {
+  // flooded buildings read darker in the clay city (centroid in polygon / low & near river)
+  const timer = setTimeout(() => {
     const ids = fromApi
       ? buildingsWhere((b) => rings.some((r) => pointInPolygon(b.c, r)))
       : buildingsWhere((b) => b.base + 4 < riverBase + level + 1 && Math.min(distToPolyline(b.c, RIVERS.irtysh), distToPolyline(b.c, RIVERS.ulba) * 1.4) < half)
-    tintBuildings(ids, Color.fromCssColorString('#ff7a6b'))
+    tintBuildings(ids, Color.fromCssColorString(C.ink70))
     const at = Cartesian3.fromDegrees(82.6, 49.946, riverBase + level + 20)
     addOverlay({
       id: 'flood',
@@ -372,6 +363,7 @@ export async function setFlood(level: number) {
     })
   }, 2000)
   flood.stop = () => {
+    clearTimeout(timer)
     stopMat()
     for (const p of flood.prims) core.scene.primitives.remove(p)
     flood.prims = []

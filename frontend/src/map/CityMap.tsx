@@ -150,7 +150,7 @@ export default function CityMap() {
   )
 
   return (
-    <div className="qala-map absolute inset-0 bg-ink-950">
+    <div className="qala-map absolute inset-0 bg-paper">
       <Viewer
         ref={ref}
         full
@@ -166,6 +166,7 @@ export default function CityMap() {
         infoBox={false}
         selectionIndicator={false}
         fullscreenButton={false}
+        skyBox={false}
         vrButton={false}
         projectionPicker={false}
         requestRenderMode

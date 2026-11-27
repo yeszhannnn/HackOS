@@ -1,15 +1,18 @@
-/** Owner: 3D/VFX. HTML overlays anchored to 3D points (callouts with leader lines, label chips) + before/after slider. */
+/** Owner: 3D/VFX. HTML overlays anchored to 3D points (white pills, callout cards) with edge clamping + collision, and the before/after slider. */
 import { useEffect, useRef } from 'react'
 import { create } from 'zustand'
+import { ChevronsLeftRight } from 'lucide-react'
 import { Cartesian2, Cartesian3, Ellipsoid, EllipsoidalOccluder, SceneTransforms } from 'cesium'
 import type { Tone } from '@/types/contracts'
+import { C, STROKE } from '@/ui/tokens'
 import { core } from './core'
-import { TONE_HEX } from './geo'
+import { isGreenTone } from './geo'
 
-export type OverlayGroup = 'scenario' | 'highlight' | 'focus' | 'fx' | 'markers'
+export type OverlayGroup = 'scenario' | 'highlight' | 'focus' | 'fx' | 'markers' | 'regions'
 export interface OverlayItem {
   id: string
-  kind: 'callout' | 'chip'
+  /** chip: pill on a hairline stem · label: pill without stem · callout: card with a static number on a stem */
+  kind: 'callout' | 'chip' | 'label'
   pos: Cartesian3
   title: string
   value?: string
@@ -17,7 +20,20 @@ export interface OverlayItem {
   tone: Tone
   group: OverlayGroup
   maxDist?: number
+  /** collision: higher priority is placed first, overlapping lower ones are hidden. Undefined = always shown. */
+  priority?: number
+  /** small colour dot before the text (e.g. choropleth swatch) */
+  swatch?: string
+  /** 'above' (default): box sits above the point · 'center': box is centred on the point */
+  anchor?: 'above' | 'center'
+  /** px between the point and the bottom of the box (anchor 'above') */
+  gap?: number
+  /** emphasised title (marker labels) */
+  strong?: boolean
 }
+
+/** Groups that are persistent layers, not scenario output: a bare clearOverlay() keeps them. */
+const PERSISTENT: OverlayGroup[] = ['markers', 'regions']
 
 interface OverlayState {
   items: OverlayItem[]
@@ -30,11 +46,16 @@ export function addOverlay(item: OverlayItem) {
   useOverlay.setState((s) => ({ items: [...s.items.filter((i) => i.id !== item.id), item] }))
   core.request()
 }
+export function addOverlays(items: OverlayItem[]) {
+  const ids = new Set(items.map((i) => i.id))
+  useOverlay.setState((s) => ({ items: [...s.items.filter((i) => !ids.has(i.id)), ...items] }))
+  core.request()
+}
 export function removeOverlay(id: string) {
   useOverlay.setState((s) => ({ items: s.items.filter((i) => i.id !== id) }))
 }
 export function clearOverlay(groups?: OverlayGroup[]) {
-  useOverlay.setState((s) => ({ items: groups ? s.items.filter((i) => !groups.includes(i.group)) : [] }))
+  useOverlay.setState((s) => ({ items: s.items.filter((i) => (groups ? !groups.includes(i.group) : PERSISTENT.includes(i.group))) }))
 }
 export function setSplit(pos: number | null, labels?: [string, string]) {
   useOverlay.setState((s) => ({ split: pos, splitLabels: labels ?? s.splitLabels }))
@@ -45,15 +66,43 @@ export function setSplit(pos: number | null, labels?: [string, string]) {
 }
 
 const scratch = new Cartesian2()
+const MARGIN = 12 // never closer than this to the map edge
+const PAD = 6 // min gap between two placed labels
+const STEM: Record<OverlayItem['kind'], number> = { callout: 28, chip: 22, label: 0 }
+
+/** Floating UI panels over the map (lead's `.surface`): ranked labels never hide underneath them. */
+let obstacles: Rect[] = []
+let obstaclesAt = 0
+function readObstacles(root: HTMLElement) {
+  const now = performance.now()
+  if (now - obstaclesAt < 400) return obstacles
+  obstaclesAt = now
+  const o = root.getBoundingClientRect()
+  obstacles = []
+  for (const el of document.querySelectorAll<HTMLElement>('.surface, [data-map-obstacle]')) {
+    const r = el.getBoundingClientRect()
+    if (r.width < 1 || r.height < 1) continue
+    obstacles.push({ x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height })
+  }
+  return obstacles
+}
+
+const dot = (it: OverlayItem) => it.swatch ?? (isGreenTone(it.tone) ? C.green : C.ink)
+
+type Rect = { x: number; y: number; w: number; h: number }
+const hits = (a: Rect, b: Rect) => a.x < b.x + b.w + PAD && b.x < a.x + a.w + PAD && a.y < b.y + b.h + PAD && b.y < a.y + a.h + PAD
 
 export function Overlay() {
   const items = useOverlay((s) => s.items)
   const split = useOverlay((s) => s.split)
   const labels = useOverlay((s) => s.splitLabels)
-  const refs = useRef(new Map<string, HTMLDivElement>())
+  const anchors = useRef(new Map<string, HTMLDivElement>())
+  const boxes = useRef(new Map<string, HTMLDivElement>())
+  const sizes = useRef(new Map<string, [number, number]>())
   const rootRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    const shown = new Set<string>()
     let off: (() => void) | undefined
     let raf = 0
     const hook = () => {
@@ -63,19 +112,60 @@ export function Overlay() {
       }
       const scene = core.scene
       const update = () => {
+        const root = rootRef.current
+        if (!root) return
+        const W = root.clientWidth
+        const H = root.clientHeight
         const cam = scene.camera.positionWC
         const occ = new EllipsoidalOccluder(Ellipsoid.WGS84, cam)
+        type Row = { it: OverlayItem; a: HTMLDivElement; b: HTMLDivElement; px: number; py: number; r: Rect | null }
+        const rows: Row[] = []
+        // ── reads
         for (const it of useOverlay.getState().items) {
-          const el = refs.current.get(it.id)
-          if (!el) continue
+          const a = anchors.current.get(it.id)
+          const b = boxes.current.get(it.id)
+          if (!a || !b) continue
           const d = Cartesian3.distance(cam, it.pos)
           const p = occ.isPointVisible(it.pos) && d < (it.maxDist ?? 90000) ? SceneTransforms.worldToWindowCoordinates(scene, it.pos, scratch) : undefined
-          if (!p) {
-            el.style.opacity = '0'
+          if (!p || p.x < -4 || p.y < -4 || p.x > W + 4 || p.y > H + 4) {
+            rows.push({ it, a, b, px: 0, py: 0, r: null })
             continue
           }
-          el.style.opacity = '1'
-          el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0)`
+          const key = `${it.id}|${it.title}|${it.value ?? ''}`
+          let s = sizes.current.get(key)
+          if (!s) {
+            s = [b.offsetWidth, b.offsetHeight]
+            if (s[0] > 0) sizes.current.set(key, s)
+          }
+          const [w, h] = s
+          const gap = it.gap ?? STEM[it.kind]
+          let x = p.x - w / 2
+          let y = it.anchor === 'center' ? p.y - h / 2 : p.y - gap - h
+          x = Math.max(MARGIN, Math.min(W - MARGIN - w, x))
+          y = Math.max(MARGIN, Math.min(H - MARGIN - h, y))
+          rows.push({ it, a, b, px: p.x, py: p.y, r: { x, y, w, h } })
+        }
+        // ── collision: fixed items first, then by priority
+        const placed: Rect[] = [...readObstacles(root)]
+        for (const row of rows) if (row.r && row.it.priority === undefined) placed.push(row.r)
+        // labels already on screen keep their place (no flicker while the camera moves)
+        const rank = (r: Row) => (r.it.priority ?? 0) + (shown.has(r.it.id) ? 1000 : 0)
+        const ranked = rows.filter((r) => r.r && r.it.priority !== undefined).sort((a, b) => rank(b) - rank(a))
+        for (const row of ranked) {
+          if (placed.some((p) => hits(p, row.r!))) row.r = null
+          else placed.push(row.r!)
+        }
+        shown.clear()
+        for (const row of rows) if (row.r) shown.add(row.it.id)
+        // ── writes
+        for (const { a, b, px, py, r } of rows) {
+          if (!r) {
+            a.style.opacity = '0'
+            continue
+          }
+          a.style.opacity = '1'
+          a.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`
+          b.style.transform = `translate3d(${(r.x - px).toFixed(1)}px, ${(r.y - py).toFixed(1)}px, 0)`
         }
       }
       off = scene.postRender.addEventListener(update)
@@ -104,63 +194,78 @@ export function Overlay() {
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
   }
+  const onKey = (e: React.KeyboardEvent) => {
+    if (split === null) return
+    if (e.key === 'ArrowLeft') setSplit(Math.max(0.05, split - 0.05))
+    if (e.key === 'ArrowRight') setSplit(Math.min(0.95, split + 0.05))
+  }
+
+  const ref = (map: React.RefObject<Map<string, HTMLDivElement>>, id: string) => (el: HTMLDivElement | null) => {
+    if (el) map.current.set(id, el)
+    else map.current.delete(id)
+  }
 
   return (
     <div ref={rootRef} className="qala-overlay" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
       {items.map((it) => {
-        const c = TONE_HEX[it.tone] ?? TONE_HEX.data
+        const stem = STEM[it.kind]
         return (
-          <div
-            key={it.id}
-            ref={(el) => {
-              if (el) refs.current.set(it.id, el)
-              else refs.current.delete(it.id)
-            }}
-            style={{ position: 'absolute', left: 0, top: 0, opacity: 0, willChange: 'transform', transition: 'opacity .25s' }}
-          >
-            {it.kind === 'callout' ? (
-              <div className="qala-pop" style={{ position: 'relative' }}>
-                <span className="qala-dot" style={{ background: c, boxShadow: `0 0 12px 3px ${c}` }} />
-                <svg width="60" height="70" style={{ position: 'absolute', left: 0, top: -70, overflow: 'visible' }}>
-                  <path d="M0 70 L30 22 L60 22" fill="none" stroke={c} strokeWidth="1.5" strokeOpacity="0.9" className="qala-lead" />
-                </svg>
-                <div
-                  className="qala-card"
-                  style={{ left: 60, top: -48 - 34, borderColor: `${c}55`, boxShadow: `0 0 0 1px ${c}22, 0 14px 40px -12px ${c}66, 0 20px 60px -20px rgba(0,0,0,.7)` }}
-                >
+          <div key={it.id} ref={ref(anchors, it.id)} className="qala-anchor">
+            {stem > 0 && (
+              <>
+                <span className="qala-stem" style={{ height: stem }} />
+                <span className="qala-pin" style={{ background: dot(it) }} />
+              </>
+            )}
+            <div ref={ref(boxes, it.id)} className="qala-box">
+              {it.kind === 'callout' ? (
+                <div className="qala-card">
                   <div className="qala-card-title">{it.title}</div>
                   {it.value !== undefined && (
-                    <div className="qala-card-value" style={{ color: c }}>
+                    <div className="qala-card-value" style={{ color: isGreenTone(it.tone) ? C.green : C.ink }}>
                       {it.value}
                       {it.unit && <span className="qala-card-unit">{it.unit}</span>}
                     </div>
                   )}
                 </div>
-              </div>
-            ) : (
-              <div className="qala-chip-wrap qala-pop">
-                <div className="qala-chip" style={{ borderColor: `${c}66`, boxShadow: `0 0 18px -4px ${c}aa` }}>
-                  <span style={{ width: 8, height: 8, borderRadius: 99, background: c, boxShadow: `0 0 8px ${c}` }} />
-                  <span>{it.title}</span>
-                  {it.value && <b style={{ color: c, fontWeight: 600 }}>{it.value}</b>}
+              ) : (
+                <div className="qala-pill">
+                  {it.swatch && <span className="qala-swatch" style={{ background: dot(it) }} />}
+                  <span className={it.strong ? 'qala-pill-strong' : 'qala-pill-text'}>{it.title}</span>
+                  {it.value && (
+                    <span className="qala-pill-value" style={{ color: isGreenTone(it.tone) ? C.green : C.ink }}>
+                      {it.value}
+                    </span>
+                  )}
                 </div>
-                <div className="qala-chip-stem" style={{ background: `linear-gradient(${c}, transparent)` }} />
-              </div>
-            )}
+              )}
+            </div>
           </div>
         )
       })}
       {split !== null && (
         <>
-          <div style={{ position: 'absolute', top: 0, bottom: 0, left: `${split * 100}%`, width: 2, marginLeft: -1, background: 'linear-gradient(transparent, #5cf2c2, transparent)', boxShadow: '0 0 16px #5cf2c2' }} />
+          <div className="qala-split-line" style={{ left: `${split * 100}%` }} />
           <div
+            role="slider"
+            tabIndex={0}
+            aria-label={`${labels[0]} / ${labels[1]}`}
+            aria-valuemin={5}
+            aria-valuemax={95}
+            aria-valuenow={Math.round(split * 100)}
             onPointerDown={onDrag}
-            style={{ position: 'absolute', top: '50%', left: `${split * 100}%`, transform: 'translate(-50%,-50%)', width: 48, height: 48, borderRadius: 99, pointerEvents: 'auto', cursor: 'ew-resize', background: 'rgba(6,13,18,.8)', border: '1px solid #5cf2c2', boxShadow: '0 0 24px -4px #5cf2c2', display: 'grid', placeItems: 'center', color: '#5cf2c2', fontSize: 18, backdropFilter: 'blur(10px)' }}
+            onKeyDown={onKey}
+            className="qala-split-handle"
+            style={{ left: `${split * 100}%` }}
           >
-            ⇆
+            <ChevronsLeftRight size={20} strokeWidth={STROKE} />
           </div>
-          <div className="qala-split-label" style={{ right: `${(1 - split) * 100 + 1.5}%` }}>{labels[0]}</div>
-          <div className="qala-split-label" style={{ left: `${split * 100 + 1.5}%`, color: '#5cf2c2' }}>{labels[1]}</div>
+          <div className="qala-split-label" style={{ right: `calc(${(1 - split) * 100}% + 16px)` }}>
+            {labels[0]}
+          </div>
+          <div className="qala-split-label" data-after="" style={{ left: `calc(${split * 100}% + 16px)` }}>
+            {labels[1]}
+          </div>
         </>
       )}
     </div>

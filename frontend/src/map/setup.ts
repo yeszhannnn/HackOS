@@ -1,9 +1,14 @@
-/** Owner: 3D/VFX. Viewer look & feel: imagery, terrain, atmosphere, colour grade, time of day, optional keyed providers. */
+/** Owner: 3D/VFX. Viewer look & feel: natural imagery, terrain, a calm light stage, time of day, optional keyed providers. */
 import {
   Cartesian3,
   Cesium3DTileset,
   Color,
+  ColorGeometryInstanceAttribute,
   Credit,
+  EllipseGeometry,
+  GeometryInstance,
+  PerInstanceColorAppearance,
+  Primitive,
   ImageryLayer,
   Ion,
   JulianDate,
@@ -19,6 +24,7 @@ import { core } from './core'
 import { terrariumTerrain } from './terrarium'
 import { sampleGround } from './ground'
 import { OSKEMEN } from './geo'
+import { SCENE } from '@/ui/tokens'
 
 const ION_TOKEN = import.meta.env.VITE_CESIUM_ION_TOKEN as string | undefined
 const GOOGLE_KEY = import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined
@@ -27,6 +33,11 @@ const PHOTOREAL = import.meta.env.VITE_PHOTOREAL === '1'
 
 export const keyed = { ion: !!ION_TOKEN, google: !!GOOGLE_KEY }
 export let googleTileset: Cesium3DTileset | null = null
+
+/** Neutral imagery settings (weather may dim brightness temporarily and restores it from here). */
+export const IMAGERY = { brightness: 1.02, contrast: 1.02, saturation: 0.9, gamma: 1.0 }
+/** Resting values of the atmosphere (weather darkens relative to these). */
+export const SKY = { brightness: 0.05, saturation: -0.35, hue: 0, ground: 0.05 }
 
 export function baseImagery() {
   const layer = ImageryLayer.fromProviderAsync(
@@ -39,11 +50,11 @@ export function baseImagery() {
     ),
     {},
   )
-  // moody, slightly desaturated satellite look
-  layer.brightness = 0.82
-  layer.contrast = 1.18
-  layer.saturation = 0.72
-  layer.gamma = 1.04
+  // natural satellite: no tint, no grading — just a touch calmer than the raw tiles
+  layer.brightness = IMAGERY.brightness
+  layer.contrast = IMAGERY.contrast
+  layer.saturation = IMAGERY.saturation
+  layer.gamma = IMAGERY.gamma
   return layer
 }
 
@@ -62,28 +73,6 @@ export function currentLocalHour() {
   const d = JulianDate.toDate(core.viewer.clock.currentTime)
   return (((d.getUTCHours() + d.getUTCMinutes() / 60 + 5) % 24) + 24) % 24
 }
-
-const GRADE_GLSL = /* glsl */ `
-uniform sampler2D colorTexture;
-uniform float vignette;
-uniform float saturation;
-uniform float contrast;
-in vec2 v_textureCoordinates;
-void main() {
-  vec4 c = texture(colorTexture, v_textureCoordinates);
-  vec3 col = c.rgb;
-  float l = dot(col, vec3(0.299, 0.587, 0.114));
-  col = mix(vec3(l), col, saturation);
-  // split-tone: teal shadows, warm highlights
-  col += vec3(-0.018, 0.012, 0.03) * (1.0 - smoothstep(0.0, 0.5, l));
-  col += vec3(0.03, 0.014, -0.012) * smoothstep(0.55, 1.0, l);
-  col = (col - 0.5) * contrast + 0.5;
-  vec2 uv = v_textureCoordinates - 0.5;
-  uv.x *= 1.15;
-  float v = smoothstep(0.95, 0.25, length(uv));
-  col *= mix(1.0 - vignette, 1.0, v);
-  out_FragColor = vec4(clamp(col, 0.0, 1.0), c.a);
-}`
 
 /** Depth-based atmospheric stage used by fog / smog / storm / rain haze / lightning. */
 const ATMOS_GLSL = /* glsl */ `
@@ -117,32 +106,38 @@ void main() {
   out_FragColor = vec4(c, color.a);
 }`
 
-export let gradeStage: PostProcessStage
 export let atmosStage: PostProcessStage
 
 export function configureViewer(viewer: Viewer) {
   const scene = viewer.scene
-  scene.backgroundColor = Color.fromCssColorString('#03070a')
+  // a calm light stage: the Earth floats on the page colour, no stars, no sun disc, no moon
+  scene.backgroundColor = Color.fromCssColorString(SCENE.space)
   scene.requestRenderMode = true
   scene.maximumRenderTimeChange = Infinity
   scene.highDynamicRange = false
+  if (scene.skyBox) scene.skyBox.show = false
   if (scene.moon) scene.moon.show = false
-  if (scene.sun) scene.sun.glowFactor = 0.6
+  if (scene.sun) scene.sun.show = false
 
   const sky = scene.skyAtmosphere
   if (sky) {
+    // thin, desaturated limb only
     sky.show = true
-    sky.hueShift = -0.02
-    sky.saturationShift = -0.12
-    sky.brightnessShift = -0.12
+    sky.hueShift = SKY.hue
+    sky.saturationShift = SKY.saturation
+    sky.brightnessShift = SKY.brightness
   }
   const g = scene.globe
-  g.baseColor = Color.fromCssColorString('#0b161d')
+  // shown while imagery streams in: a quiet light tone instead of a dark void
+  g.baseColor = Color.fromCssColorString(SCENE.globe)
+  // an evenly lit Earth (no heavy night side on the light page); city-scale night is handled by the scene itself
   g.enableLighting = true
-  g.dynamicAtmosphereLighting = true
-  g.dynamicAtmosphereLightingFromSun = true
+  g.lightingFadeOutDistance = 1e9
+  g.lightingFadeInDistance = 2e9
+  g.dynamicAtmosphereLighting = false
   g.showGroundAtmosphere = true
-  g.atmosphereBrightnessShift = -0.05
+  g.atmosphereBrightnessShift = SKY.ground
+  g.atmosphereSaturationShift = -0.3
   g.depthTestAgainstTerrain = true
   g.maximumScreenSpaceError = 2
   g.tileCacheSize = 400
@@ -150,7 +145,7 @@ export function configureViewer(viewer: Viewer) {
   g.showWaterEffect = false
   scene.fog.enabled = true
   scene.fog.density = 2.2e-4
-  scene.fog.minimumBrightness = 0.04
+  scene.fog.minimumBrightness = 0.6
 
   scene.postProcessStages.fxaa.enabled = true
   // HiDPI: Cesium already renders at CSS pixel density (useBrowserRecommendedResolution); cap anyway.
@@ -163,7 +158,7 @@ export function configureViewer(viewer: Viewer) {
       name: 'qala_atmos',
       fragmentShader: ATMOS_GLSL,
       uniforms: {
-        fogColor: new Color(0.6, 0.66, 0.7, 1),
+        fogColor: Color.fromCssColorString(SCENE.fog),
         density: 0,
         groundH: 300,
         layerH: 600,
@@ -174,13 +169,8 @@ export function configureViewer(viewer: Viewer) {
     }),
   )
   atmosStage.enabled = false
-  gradeStage = <PostProcessStage>scene.postProcessStages.add(
-    new PostProcessStage({
-      name: 'qala_grade',
-      fragmentShader: GRADE_GLSL,
-      uniforms: { vignette: 0.42, saturation: 0.92, contrast: 1.06 },
-    }),
-  )
+
+  addPoleCaps(viewer)
 
   viewer.clock.currentTime = hourToJulian(15.5)
   viewer.clock.shouldAnimate = true
@@ -198,6 +188,7 @@ export async function applyKeyedProviders(viewer: Viewer): Promise<void> {
       Ion.defaultAccessToken = ION_TOKEN
       terrain = await createWorldTerrainAsync({ requestVertexNormals: true, requestWaterMask: false })
       viewer.terrainProvider = terrain
+      removePoleCaps() // world terrain covers the poles itself
     } catch (e) {
       console.warn('[map] Ion terrain failed, keeping Terrarium', e)
     }
@@ -215,6 +206,33 @@ export async function applyKeyedProviders(viewer: Viewer): Promise<void> {
     }
   }
   await sampleGround(terrain)
+}
+
+/**
+ * The key-less Terrarium terrain is Web-Mercator, so the globe has no tiles beyond ±85.05° —
+ * a hole that showed the page through it ("white oval" at the North Pole). Close it with quiet ice caps.
+ */
+let poleCaps: Primitive | null = null
+export function addPoleCaps(viewer: Viewer) {
+  if (poleCaps) return
+  const ice = ColorGeometryInstanceAttribute.fromColor(Color.fromCssColorString(SCENE.pole))
+  const r = 562000 // pole → 85.05° ≈ 551 km, plus a small overlap
+  const cap = (lat: number, h: number) =>
+    new GeometryInstance({
+      geometry: new EllipseGeometry({ center: Cartesian3.fromDegrees(0, lat), semiMajorAxis: r, semiMinorAxis: r, height: h, granularity: 0.02, vertexFormat: PerInstanceColorAppearance.FLAT_VERTEX_FORMAT }),
+      attributes: { color: ice },
+    })
+  poleCaps = viewer.scene.primitives.add(
+    new Primitive({
+      geometryInstances: [cap(90, 0), cap(-90, 2700)],
+      appearance: new PerInstanceColorAppearance({ flat: true, translucent: false }),
+      asynchronous: false,
+    }),
+  )
+}
+function removePoleCaps() {
+  if (poleCaps && core.alive) core.scene.primitives.remove(poleCaps)
+  poleCaps = null
 }
 
 export async function addOsmBuildings(viewer: Viewer) {

@@ -1,42 +1,28 @@
-/** Owner: 3D/VFX. Circular glass icon nodes (SVG data URLs) + particle sprites, generated at runtime. */
+/** Owner: 3D/VFX. Problem marker discs (SVG data URLs) + particle sprites, generated at runtime. */
 import { createElement, type ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
   Building2,
   Bus,
-  Coins,
   Droplets,
   Factory,
   Flame,
   GraduationCap,
-  HandHeart,
   HeartPulse,
   Leaf,
   RadioTower,
-  ShieldAlert,
   Sun,
   Thermometer,
   Trees,
   Users,
-  Wind,
-  Zap,
 } from 'lucide-react'
 import type { Domain } from '@/types/contracts'
+import { C, DOMAIN, SCENE, STROKE } from '@/ui/tokens'
 
 type IconC = ComponentType<{ size?: number; color?: string; strokeWidth?: number }>
 
-export const DOMAIN_ICON: Record<Domain, IconC> = {
-  ecology: Wind,
-  energy: Zap,
-  water: Droplets,
-  transport: Bus,
-  health: HeartPulse,
-  education: GraduationCap,
-  demography: Users,
-  economy: Coins,
-  society: HandHeart,
-  safety: ShieldAlert,
-}
+/** Same glyphs as the UI (tokens.DOMAIN) so the map and the panels speak one language. */
+export const DOMAIN_ICON = Object.fromEntries(Object.entries(DOMAIN).map(([k, v]) => [k, v.icon as IconC])) as Record<Domain, IconC>
 export const KIND_ICON: Record<string, IconC> = {
   hospital: HeartPulse,
   school: GraduationCap,
@@ -55,23 +41,33 @@ export const KIND_ICON: Record<string, IconC> = {
 
 const cache = new Map<string, string>()
 
-/** Glass disc with tone ring + glow and a lucide glyph. Returns an SVG data URL (96×96). */
-export function nodeIcon(Icon: IconC, tone: string, opts: { size?: number; key?: string } = {}) {
-  const size = opts.size ?? 96
-  const k = `${opts.key ?? Icon.displayName ?? ''}|${tone}|${size}`
+export type MarkerState = 'rest' | 'hover' | 'selected'
+/** Marker footprint in CSS px: a 36px disc plus room for the soft shadow-2 underneath. */
+export const MARKER_PX = 52
+const DISC = 36
+
+/**
+ * Problem marker: white 36px disc, 1px hairline, shadow-2, lucide glyph in ink (stroke 1.75).
+ * hover → line-strong border; selected → ink fill with a white glyph.
+ * Rendered at 2× for crisp billboards. Returns an SVG data URL.
+ */
+export function markerIcon(Icon: IconC, state: MarkerState, key = '') {
+  const k = `${key || Icon.displayName || ''}|${state}`
   const hit = cache.get(k)
   if (hit) return hit
-  const glyph = renderToStaticMarkup(createElement(Icon, { size: 34, color: tone, strokeWidth: 2 }))
-    .replace('<svg ', `<svg x="${size / 2 - 17}" y="${size / 2 - 17}" `)
-  const r = size * 0.31
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-<defs>
-<radialGradient id="g" cx="50%" cy="30%" r="75%"><stop offset="0" stop-color="#1e3440"/><stop offset="1" stop-color="#050b0f"/></radialGradient>
-<filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${size * 0.05}"/></filter>
-</defs>
-<circle cx="${size / 2}" cy="${size / 2}" r="${r + 3}" fill="${tone}" opacity="0.55" filter="url(#b)"/>
-<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="url(#g)" stroke="${tone}" stroke-width="2.5"/>
-<circle cx="${size / 2}" cy="${size / 2}" r="${r - 5}" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>
+  const S = MARKER_PX
+  const c = S / 2
+  const r = DISC / 2
+  const sel = state === 'selected'
+  const fill = sel ? C.ink : C.card
+  const stroke = sel ? C.ink : state === 'hover' ? C.lineStrong : C.line
+  const glyphColor = sel ? C.card : C.ink
+  const g = 18
+  const glyph = renderToStaticMarkup(createElement(Icon, { size: g, color: glyphColor, strokeWidth: STROKE }))
+    .replace('<svg ', `<svg x="${c - g / 2}" y="${c - g / 2 - 2}" `)
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${S * 2}" height="${S * 2}" viewBox="0 0 ${S} ${S}">
+<defs><filter id="s" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="4" stdDeviation="${state === 'rest' ? 4 : 5}" flood-color="${C.ink}" flood-opacity="${state === 'rest' ? 0.08 : 0.12}"/></filter></defs>
+<circle cx="${c}" cy="${c - 2}" r="${r - 0.5}" fill="${fill}" stroke="${stroke}" stroke-width="1" filter="url(#s)"/>
 ${glyph}
 </svg>`
   const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
@@ -124,7 +120,7 @@ export const sprites = {
     c.fillRect(0, 0, 32, 32)
   }),
   debris: canvas(16, 16, (c) => {
-    c.fillStyle = 'rgba(40,34,30,0.95)'
+    c.fillStyle = SCENE.debris
     c.beginPath()
     c.moveTo(2, 5)
     c.lineTo(12, 2)

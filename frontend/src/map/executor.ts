@@ -8,11 +8,10 @@ import { hourToJulian, currentLocalHour } from './setup'
 import { setWeather, clearWeather } from './fx/weather'
 import { setPlume, clearPlume, setInversion, clearInversion, setFlood, clearFlood } from './fx/env'
 import { build, clearBuilds } from './fx/construct'
-import { route, highlight, callout, heatmap, clearAnnotations, clearHeatmaps } from './fx/annotate'
+import { route, highlight, callout, heatmap, clearAnnotations, clearHeatmaps, focusZone } from './fx/annotate'
 import { clearOverlay } from './overlay'
 import { setBuildingsNight, setBuildingsVisible } from './layers/buildings'
 import { googleTileset } from './setup'
-import { severityTone } from './geo'
 import { setSelected } from './layers/markers'
 
 let busy = false
@@ -54,13 +53,14 @@ export function setAnalysisMode(on: boolean) {
 export function clearScenario() {
   setAnalysisMode(false)
   clearBuilds()
-  clearAnnotations()
+  // the selected problem's zone belongs to the selection, not to the scenario: keep it
+  clearAnnotations(['route', 'highlight'])
   clearHeatmaps()
   clearWeather()
   clearFlood()
   clearPlume()
   clearInversion()
-  clearOverlay(['scenario', 'highlight', 'focus', 'fx'])
+  clearOverlay(['scenario', 'highlight', 'fx'])
 }
 
 async function apply(a: SceneAction): Promise<number> {
@@ -73,7 +73,8 @@ async function apply(a: SceneAction): Promise<number> {
       return 0
     }
     case 'weather':
-      a.kind === 'clear' ? clearWeather() : setWeather(a.kind, a.intensity ?? 0.7)
+      if (a.kind === 'clear') clearWeather()
+      else setWeather(a.kind, a.intensity ?? 0.7)
       return 0
     case 'flood':
       await setFlood(a.level_m)
@@ -107,8 +108,7 @@ async function apply(a: SceneAction): Promise<number> {
       const p = useApp.getState().problems.find((x) => x.slug === a.slug)
       setSelected(a.slug)
       if (!p) return 0
-      clearAnnotations(['focus'])
-      highlight({ problem_slug: a.slug, tone: severityTone(p.severity) }, 'focus')
+      focusZone(a.slug)
       const fp = flyTo({ lon: p.location.lon, lat: p.location.lat }, { range: 5200, pitch: -38, heading: -20 })
       await Promise.race([fp, core.wait(1800)])
       return 0
@@ -119,7 +119,7 @@ async function apply(a: SceneAction): Promise<number> {
     case 'reset':
       clearScenario()
       clearAnnotations()
-      clearOverlay()
+      clearOverlay(['focus'])
       setSelected(null)
       setTimeOfDay(15.5, 1.5)
       void flyTo('oskemen')
@@ -157,7 +157,10 @@ export function startExecutor() {
   void drain()
   const unsub = useApp.subscribe((s, prev) => {
     if (s.sceneQueue !== prev.sceneQueue && s.sceneQueue.some((q) => !done.has(q.id))) void drain()
-    if (s.selectedProblem !== prev.selectedProblem) setSelected(s.selectedProblem)
+    if (s.selectedProblem !== prev.selectedProblem) {
+      setSelected(s.selectedProblem)
+      focusZone(s.selectedProblem)
+    }
   })
   return unsub
 }

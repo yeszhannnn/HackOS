@@ -113,3 +113,42 @@ export const DOMAIN: Record<Domain, { ru: string; kk: string; icon: LucideIcon }
 
 /** lucide stroke width used everywhere */
 export const STROKE = 1.75
+
+/**
+ * Owner: 3D/VFX. Physical-scene colours for the Cesium twin (natural, desaturated — never UI accents).
+ * The UI palette (C) still drives everything that carries meaning: problems = ink, solutions = green.
+ */
+export const SCENE = {
+  /** space behind the globe = the page itself */
+  space: C.paper,
+  /** globe before imagery loads / polar caps outside Web-Mercator */
+  globe: '#DDE3DF',
+  pole: '#D9E1E3',
+  /** architectural "clay" model: warm paper, cool paper, quiet industrial */
+  clay: '#F1EFEA',
+  clayCool: '#E9ECE9',
+  clayDark: '#D8DCD8',
+  /** neutral glazing / dark surfaces on procedural buildings */
+  glazing: '#B7C2C3',
+  panel: '#3C4648',
+  /** smoke, smog, haze, fog */
+  smoke: '#6F7573',
+  smokeLight: '#C4C8C6',
+  haze: '#A9AEAC',
+  fog: '#D6DAD8',
+  rainHaze: '#8E989B',
+  storm: '#4E565C',
+  /** natural water: desaturated slate-blue */
+  water: '#4F6873',
+  waterLight: '#8CA0A8',
+  /** inversion lid */
+  lid: '#FFFFFF',
+  /** vegetation on procedural parks */
+  foliage: '#5E8A6C',
+  foliageLight: '#7FA48A',
+  trunk: '#6B6156',
+  debris: '#3A3735',
+  lightning: '#E6ECF4',
+  /** warm window light at night */
+  window: '#F3D9A6',
+} as const

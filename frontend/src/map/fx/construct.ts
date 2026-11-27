@@ -1,4 +1,4 @@
-/** Owner: 3D/VFX. "Construction movie": procedural buildings rise through a glowing scaffold. */
+/** Owner: 3D/VFX. "Construction movie": procedural clay buildings rise inside a thin green scaffold (new construction = green). */
 import {
   BoxGeometry,
   Cartesian3,
@@ -18,11 +18,12 @@ import {
 } from 'cesium'
 import type { BuildKind, GeoPoint, LonLat, Tone } from '@/types/contracts'
 import { core } from '../core'
-import { OSKEMEN, ZONES, centroid, easeOutCubic, enu, offset, toneColor } from '../geo'
+import { OSKEMEN, ZONES, centroid, easeOutCubic, enu, offset } from '../geo'
 import { groundHeight } from '../ground'
 import { addOverlay, removeOverlay } from '../overlay'
 import { buildingsWhere, hideBuildings, unhideAll } from '../layers/buildings'
-import { pulseRingMaterial } from '../materials'
+import { discMaterial } from '../materials'
+import { C, SCENE } from '@/ui/tokens'
 import { EllipseGeometry, GroundPrimitive, MaterialAppearance } from 'cesium'
 import { useApp } from '@/store/app'
 
@@ -42,9 +43,11 @@ interface Part {
   top?: number // cylinder top diameter
 }
 
-const WHITE = '#e8f1f3'
-const GLASS = '#9fc6d3'
-const SLATE = '#7f9ba6'
+// clay model like the rest of the city; the only accent is green (new construction = solution)
+const WHITE: string = SCENE.clay
+const GLASS: string = SCENE.glazing
+const SLATE: string = SCENE.clayDark
+const GREEN: string = C.green
 
 function kindParts(kind: BuildKind, rnd: () => number): { parts: Part[]; r: number; tone: Tone; name: string } {
   const P: Part[] = []
@@ -55,27 +58,27 @@ function kindParts(kind: BuildKind, rnd: () => number): { parts: Part[]; r: numb
       box(0, 0, 0, 64, 22, 20)
       box(0, -24, 0, 22, 30, 14, GLASS)
       box(0, 0, 20, 30, 16, 6, WHITE)
-      box(0, 0, 26.2, 14, 3, 0.8, '#ff7a6b', { glow: true })
-      box(0, 0, 26.2, 3, 14, 0.8, '#ff7a6b', { glow: true })
-      cyl(24, 0, 20, 12, 0.6, '#5cf2c2', { glow: true })
-      return { parts: P, r: 50, tone: 'danger', name: 'Больница' }
+      box(0, 0, 26.2, 14, 3, 0.8, GREEN, { glow: true })
+      box(0, 0, 26.2, 3, 14, 0.8, GREEN, { glow: true })
+      cyl(24, 0, 20, 12, 0.6, GREEN, { glow: true })
+      return { parts: P, r: 50, tone: 'success', name: 'Больница' }
     case 'school':
       box(-6, 0, 0, 56, 14, 13)
       box(-27, 22, 0, 14, 32, 13)
       box(16, 24, 0, 24, 20, 8, GLASS)
-      box(-6, 0, 13, 56, 2, 0.6, '#f5c451', { glow: true })
+      box(-6, 0, 13, 56, 2, 0.6, GREEN, { glow: true })
       cyl(30, -14, 0, 0.6, 16, SLATE)
-      return { parts: P, r: 45, tone: 'money', name: 'Школа' }
+      return { parts: P, r: 45, tone: 'success', name: 'Школа' }
     case 'kindergarten':
       box(0, 0, 0, 30, 16, 7)
-      box(18, 14, 0, 16, 16, 7, '#c6bcff')
-      box(0, 0, 7, 30, 16, 3, '#9b8cff', { tilt: 0 })
-      cyl(-22, 16, 0, 14, 0.5, '#5cf2c2', { glow: true })
-      return { parts: P, r: 32, tone: 'ai', name: 'Детский сад' }
+      box(18, 14, 0, 16, 16, 7, SCENE.clayCool)
+      box(0, 0, 7, 30, 16, 3, SCENE.clayCool, { tilt: 0 })
+      cyl(-22, 16, 0, 14, 0.5, GREEN, { glow: true })
+      return { parts: P, r: 32, tone: 'success', name: 'Детский сад' }
     case 'housing': {
       const h = 27 + Math.round(rnd() * 3) * 9
       box(0, 0, 0, 14, 48, h)
-      box(0, 0, h, 14.6, 48.6, 0.8, '#5cf2c2', { glow: true })
+      box(0, 0, h, 14.6, 48.6, 0.8, GREEN, { glow: true })
       return { parts: P, r: 30, tone: 'success', name: 'Жильё' }
     }
     case 'factory':
@@ -83,45 +86,45 @@ function kindParts(kind: BuildKind, rnd: () => number): { parts: Part[]; r: numb
       box(-10, 26, 0, 30, 18, 9, WHITE)
       cyl(26, -8, 0, 6, 46, WHITE)
       cyl(34, -8, 0, 6, 40, WHITE)
-      cyl(26, -8, 42, 6.4, 2, '#ff7a6b', { glow: true })
-      return { parts: P, r: 50, tone: 'neutral', name: 'Завод' }
+      cyl(26, -8, 42, 6.4, 2, GREEN, { glow: true })
+      return { parts: P, r: 50, tone: 'success', name: 'Завод' }
     case 'filter':
-      box(0, 0, 0, 26, 14, 12, '#cfe9e2')
-      for (let i = 0; i < 3; i++) cyl(-8 + i * 8, 14, 0, 6, 18, '#cfe9e2')
-      box(0, -0, 12, 26.4, 14.4, 0.7, '#5cf2c2', { glow: true })
+      box(0, 0, 0, 26, 14, 12, SCENE.clayCool)
+      for (let i = 0; i < 3; i++) cyl(-8 + i * 8, 14, 0, 6, 18, SCENE.clayCool)
+      box(0, -0, 12, 26.4, 14.4, 0.7, GREEN, { glow: true })
       return { parts: P, r: 26, tone: 'success', name: 'Фильтр' }
     case 'solar':
-      for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) box(-50 + j * 25, -45 + i * 18, 1.2, 22, 7, 0.3, '#1d4e6b', { tilt: 25, glow: false })
-      for (let j = 0; j < 5; j++) box(-50 + j * 25, 47, 0, 22, 0.6, 0.6, '#3cc8f0', { glow: true })
-      return { parts: P, r: 70, tone: 'data', name: 'Солнечная станция' }
+      for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) box(-50 + j * 25, -45 + i * 18, 1.2, 22, 7, 0.3, SCENE.panel, { tilt: 25, glow: false })
+      for (let j = 0; j < 5; j++) box(-50 + j * 25, 47, 0, 22, 0.6, 0.6, GREEN, { glow: true })
+      return { parts: P, r: 70, tone: 'success', name: 'Солнечная станция' }
     case 'sensor':
       cyl(0, 0, 0, 0.8, 14, WHITE)
-      P.push({ s: 'sphere', x: 0, y: 0, z: 14, w: 2.6, d: 2.6, h: 2.6, c: '#3cc8f0', glow: true })
-      cyl(0, 0, 0, 8, 0.4, '#3cc8f0', { glow: true })
-      return { parts: P, r: 12, tone: 'data', name: 'Датчик воздуха' }
+      P.push({ s: 'sphere', x: 0, y: 0, z: 14, w: 2.6, d: 2.6, h: 2.6, c: GREEN, glow: true })
+      cyl(0, 0, 0, 8, 0.4, GREEN, { glow: true })
+      return { parts: P, r: 12, tone: 'success', name: 'Датчик воздуха' }
     case 'tets':
       box(0, 0, 0, 90, 40, 32, SLATE)
       box(-20, 36, 0, 40, 26, 22, WHITE)
       cyl(52, -10, 0, 10, 150, WHITE)
-      cyl(52, -10, 120, 10.4, 6, '#ff7a6b', { glow: true })
-      P.push({ s: 'cone', x: -70, y: -10, z: 0, w: 60, d: 60, h: 45, top: 36, c: '#d5dde0' })
-      P.push({ s: 'cone', x: -70, y: -10, z: 45, w: 36, d: 36, h: 25, top: 42, c: '#d5dde0' })
-      return { parts: P, r: 110, tone: 'danger', name: 'ТЭЦ' }
+      cyl(52, -10, 120, 10.4, 6, GREEN, { glow: true })
+      P.push({ s: 'cone', x: -70, y: -10, z: 0, w: 60, d: 60, h: 45, top: 36, c: SCENE.clayCool })
+      P.push({ s: 'cone', x: -70, y: -10, z: 45, w: 36, d: 36, h: 25, top: 42, c: SCENE.clayCool })
+      return { parts: P, r: 110, tone: 'success', name: 'ТЭЦ' }
     case 'boiler':
       box(0, 0, 0, 24, 16, 11, WHITE)
       cyl(14, 0, 0, 3, 36, WHITE)
-      cyl(14, 0, 33, 3.2, 1.5, '#f5c451', { glow: true })
-      return { parts: P, r: 22, tone: 'money', name: 'Котельная' }
+      cyl(14, 0, 33, 3.2, 1.5, GREEN, { glow: true })
+      return { parts: P, r: 22, tone: 'success', name: 'Котельная' }
     case 'bridge':
       box(0, 0, 14, 16, 420, 2.5, WHITE)
       for (let k = -2; k <= 2; k++) box(0, k * 80, 0, 6, 6, 14, SLATE)
-      box(-8, 0, 16.5, 0.6, 420, 0.6, '#3cc8f0', { glow: true })
-      box(8, 0, 16.5, 0.6, 420, 0.6, '#3cc8f0', { glow: true })
-      return { parts: P, r: 210, tone: 'data', name: 'Мост' }
+      box(-8, 0, 16.5, 0.6, 420, 0.6, GREEN, { glow: true })
+      box(8, 0, 16.5, 0.6, 420, 0.6, GREEN, { glow: true })
+      return { parts: P, r: 210, tone: 'success', name: 'Мост' }
     case 'dam':
-      box(0, 0, 0, 320, 14, 18, '#c7d3d6')
-      box(0, -6, 18, 320, 1, 0.8, '#3cc8f0', { glow: true })
-      return { parts: P, r: 160, tone: 'data', name: 'Дамба' }
+      box(0, 0, 0, 320, 14, 18, SCENE.clayDark)
+      box(0, -6, 18, 320, 1, 0.8, GREEN, { glow: true })
+      return { parts: P, r: 160, tone: 'success', name: 'Дамба' }
     case 'park':
     default:
       for (let i = 0; i < 26; i++) {
@@ -130,9 +133,9 @@ function kindParts(kind: BuildKind, rnd: () => number): { parts: Part[]; r: numb
         const x = Math.cos(a) * r
         const y = Math.sin(a) * r
         const th = 6 + rnd() * 9
-        cyl(x, y, 0, 0.8, th * 0.4, '#6b5a48')
-        if (rnd() < 0.5) P.push({ s: 'cone', x, y, z: th * 0.3, w: th * 0.55, d: th * 0.55, h: th, top: 0, c: '#2f9e6e' })
-        else P.push({ s: 'sphere', x, y, z: th * 0.4, w: th * 0.7, d: th * 0.7, h: th * 0.7, c: '#4cc28c' })
+        cyl(x, y, 0, 0.8, th * 0.4, SCENE.trunk)
+        if (rnd() < 0.5) P.push({ s: 'cone', x, y, z: th * 0.3, w: th * 0.55, d: th * 0.55, h: th, top: 0, c: SCENE.foliage })
+        else P.push({ s: 'sphere', x, y, z: th * 0.4, w: th * 0.7, d: th * 0.7, h: th * 0.7, c: SCENE.foliageLight })
       }
       return { parts: P, r: 65, tone: 'success', name: 'Парк' }
   }
@@ -195,9 +198,9 @@ function buildOne(kind: BuildKind, lon: number, lat: number, heading: number, de
   }
   const body = mk(false)
   const accents = mk(true)
-  // scaffold: glowing envelope edges + floor rings
+  // scaffold: thin green envelope edges + floor rings
   const scaffold = new PolylineCollection({ modelMatrix: frame })
-  const sMat = Material.fromType('PolylineGlow', { color: toneColor('data', 0.9), glowPower: 0.22, taperPower: 1 })
+  const sMat = Material.fromType('Color', { color: Color.fromCssColorString(C.green).withAlpha(0.85) })
   const xs = spec.parts.filter((p) => p.s !== 'sphere' && p.h > 3)
   const env = xs.length ? xs : spec.parts
   const minX = Math.min(...env.map((p) => p.x - p.w / 2)) - 1.5
@@ -208,11 +211,11 @@ function buildOne(kind: BuildKind, lon: number, lat: number, heading: number, de
   const ring = (z: number) => [
     new Cartesian3(minX, minY, z), new Cartesian3(maxX, minY, z), new Cartesian3(maxX, maxY, z), new Cartesian3(minX, maxY, z), new Cartesian3(minX, minY, z),
   ]
-  for (let z = 0; z <= topZ; z += Math.max(3.5, topZ / 8)) scaffold.add({ positions: ring(z), width: 2.5, material: sMat })
-  for (const [x, y] of [[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]]) scaffold.add({ positions: [new Cartesian3(x, y, 0), new Cartesian3(x, y, topZ)], width: 3, material: sMat })
+  for (let z = 0; z <= topZ; z += Math.max(3.5, topZ / 8)) scaffold.add({ positions: ring(z), width: 1.5, material: sMat })
+  for (const [x, y] of [[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]]) scaffold.add({ positions: [new Cartesian3(x, y, 0), new Cartesian3(x, y, topZ)], width: 2, material: sMat })
   core.scene.primitives.add(scaffold)
-  // ground pulse ring
-  const ringMat = pulseRingMaterial(toneColor(spec.tone === 'neutral' ? 'data' : spec.tone, 0.9), 0.6)
+  // construction plot: a quiet green-tinted footprint
+  const ringMat = discMaterial(Color.fromCssColorString(C.green).withAlpha(0.16), 0.35)
   const ground = new GroundPrimitive({
     geometryInstances: new GeometryInstance({
       geometry: new EllipseGeometry({ center: Cartesian3.fromDegrees(lon, lat), semiMajorAxis: spec.r * 1.6, semiMinorAxis: spec.r * 1.6, vertexFormat: MaterialAppearance.MaterialSupport.TEXTURED.vertexFormat }),
@@ -220,7 +223,6 @@ function buildOne(kind: BuildKind, lon: number, lat: number, heading: number, de
     appearance: new MaterialAppearance({ material: ringMat }),
   })
   core.scene.primitives.add(ground)
-  const stopRing = core.animate(ringMat)
   hideBuildings(buildingsWhere((b) => Math.abs(b.c[0] - lon) * 71000 < spec.r * 1.1 && Math.abs(b.c[1] - lat) * 111000 < spec.r * 1.1))
 
   const prims = [body, accents]
@@ -243,17 +245,15 @@ function buildOne(kind: BuildKind, lon: number, lat: number, heading: number, de
     }
     // scaffold fades 2.6–3.6 s
     sMat.uniforms.color.alpha = 0.9 * (1 - Math.max(0, Math.min(1, (e - 2.6) / 1)))
-    ringMat.uniforms.boost = e < 3 ? 1.4 : 0.7
   }, () => {
     scaffold.show = false
     if (labelId && !disposed)
-      addOverlay({ id: labelId, kind: 'chip', pos: Cartesian3.fromDegrees(lon, lat, g + H + 8), title: label ?? spec.name, tone: spec.tone === 'neutral' ? 'success' : spec.tone, group: 'scenario', maxDist: 40000 })
+      addOverlay({ id: labelId, kind: 'chip', pos: Cartesian3.fromDegrees(lon, lat, g + H + 8), title: label ?? spec.name, tone: 'success', group: 'scenario', maxDist: 40000 })
   })
   live.items.push({
     dispose: () => {
       disposed = true
       stop()
-      stopRing()
       for (const p of [body, accents, scaffold, ground]) if (p) core.scene.primitives.remove(p)
       if (labelId) removeOverlay(labelId)
     },

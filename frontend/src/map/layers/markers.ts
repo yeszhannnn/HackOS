@@ -1,56 +1,49 @@
-/** Owner: 3D/VFX. Problem markers: pulsing ground rings + floating glass icon nodes on thin glowing data lines. */
+/** Owner: 3D/VFX. Problem markers: calm white discs on a hairline stem; label pill only for the hovered / selected one. */
 import {
   BillboardCollection,
   Cartesian2,
   Cartesian3,
   Color,
   DistanceDisplayCondition,
-  EllipseGeometry,
-  GeometryInstance,
-  GroundPrimitive,
-  LabelCollection,
-  LabelStyle,
   Material,
-  MaterialAppearance,
   NearFarScalar,
   PolylineCollection,
-  VerticalOrigin,
   type Billboard,
 } from 'cesium'
 import type { ProblemCard } from '@/types/contracts'
+import { C } from '@/ui/tokens'
 import { core } from '../core'
-import { TONE_HEX, severityTone, toneColor } from '../geo'
 import { groundHeight } from '../ground'
-import { DOMAIN_ICON, nodeIcon } from '../icons'
-import { pulseRingMaterial } from '../materials'
+import { DOMAIN_ICON, MARKER_PX, markerIcon, type MarkerState } from '../icons'
+import { addOverlay, removeOverlay } from '../overlay'
 
 interface M {
-  slug: string
+  p: ProblemCard
   bb: Billboard
-  ringMat: Material
-  ring: GroundPrimitive
-  stop: () => void
-  phase: number
+  top: Cartesian3
+  state: MarkerState
+  lift: number
 }
-const st: { markers: M[]; bbs: BillboardCollection | null; lines: PolylineCollection | null; labels: LabelCollection | null; tick?: () => void; selected: string | null; hover: string | null; visible: boolean } = {
-  markers: [],
-  bbs: null,
-  lines: null,
-  labels: null,
-  selected: null,
-  hover: null,
-  visible: true,
-}
+const st: {
+  markers: M[]
+  bbs: BillboardCollection | null
+  lines: PolylineCollection | null
+  selected: string | null
+  hover: string | null
+  visible: boolean
+} = { markers: [], bbs: null, lines: null, selected: null, hover: null, visible: true }
+
+const FAR = 140000
+const LIFT = 2 // px hover lift
+/** gap between the anchor (disc centre) and the label pill: half the disc + 8px */
+const LABEL_GAP = 18 + 8
 
 export function clearMarkers() {
-  for (const m of st.markers) {
-    m.stop()
-    core.scene.groundPrimitives.remove(m.ring)
-  }
+  for (const c of [st.bbs, st.lines]) if (c) core.scene.primitives.remove(c)
+  st.bbs = st.lines = null
   st.markers = []
-  for (const c of [st.bbs, st.lines, st.labels]) if (c) core.scene.primitives.remove(c)
-  st.bbs = st.lines = st.labels = null
-  st.tick?.()
+  removeOverlay('mk-selected')
+  removeOverlay('mk-hover')
 }
 
 export function setMarkers(problems: ProblemCard[]) {
@@ -58,90 +51,94 @@ export function setMarkers(problems: ProblemCard[]) {
   if (!core.alive || !problems.length) return
   const bbs = core.scene.primitives.add(new BillboardCollection({ scene: core.scene }))
   const lines = core.scene.primitives.add(new PolylineCollection())
-  const labels = core.scene.primitives.add(new LabelCollection({ scene: core.scene }))
   st.bbs = bbs
   st.lines = lines
-  st.labels = labels
-  const far = new DistanceDisplayCondition(0, 140000)
+  const far = new DistanceDisplayCondition(0, FAR)
+  const stemColor = Color.fromCssColorString(C.card).withAlpha(0.85)
   problems.forEach((p, i) => {
-    const tone = severityTone(p.severity)
-    const hex = TONE_HEX[tone]
     const { lon, lat } = p.location
     const g = groundHeight(lon, lat)
-    const nodeH = 260 + (i % 3) * 70
-    const top = Cartesian3.fromDegrees(lon, lat, g + nodeH)
+    const top = Cartesian3.fromDegrees(lon, lat, g + 140 + (i % 3) * 40)
     const bb = bbs.add({
       position: top,
-      image: nodeIcon(DOMAIN_ICON[p.domain] ?? DOMAIN_ICON.ecology, hex, { key: p.domain }),
-      width: 64,
-      height: 64,
+      image: markerIcon(DOMAIN_ICON[p.domain] ?? DOMAIN_ICON.ecology, 'rest', p.domain),
+      width: MARKER_PX,
+      height: MARKER_PX,
+      // the disc is drawn 2px above the image centre (room for the shadow): keep its centre on the anchor
+      pixelOffset: new Cartesian2(0, 2),
       id: { kind: 'problem', slug: p.slug },
       disableDepthTestDistance: Number.POSITIVE_INFINITY,
       distanceDisplayCondition: far,
-      scaleByDistance: new NearFarScalar(2000, 1.15, 60000, 0.6),
-    })
-    labels.add({
-      position: top,
-      text: p.title,
-      font: '600 15px "Inter Variable", Inter, sans-serif',
-      fillColor: Color.fromCssColorString('#e3edf0'),
-      outlineColor: Color.fromCssColorString('#03070a'),
-      outlineWidth: 3,
-      style: LabelStyle.FILL_AND_OUTLINE,
-      showBackground: true,
-      backgroundColor: Color.fromCssColorString('#060d12').withAlpha(0.72),
-      backgroundPadding: new Cartesian2(10, 6),
-      pixelOffset: new Cartesian2(0, 44),
-      verticalOrigin: VerticalOrigin.TOP,
-      disableDepthTestDistance: Number.POSITIVE_INFINITY,
-      distanceDisplayCondition: new DistanceDisplayCondition(0, 7500),
-      scaleByDistance: new NearFarScalar(2000, 1, 30000, 0.75),
-      id: { kind: 'problem', slug: p.slug },
+      scaleByDistance: new NearFarScalar(3000, 1, 80000, 0.78),
     })
     lines.add({
       positions: [Cartesian3.fromDegrees(lon, lat, g), top],
-      width: 3,
-      material: Material.fromType('PolylineGlow', { color: toneColor(tone, 0.9), glowPower: 0.3, taperPower: 0.6 }),
+      width: 1.5,
+      // one material per polyline: the collection destroys each line's material on removal
+      material: Material.fromType('Color', { color: stemColor }),
       distanceDisplayCondition: far,
       id: { kind: 'problem', slug: p.slug },
     })
-    const ringMat = pulseRingMaterial(toneColor(tone, 0.85), 0.35 + (i % 4) * 0.04)
-    const r = 350 + p.severity * 5
-    const ring = new GroundPrimitive({
-      geometryInstances: new GeometryInstance({
-        geometry: new EllipseGeometry({ center: Cartesian3.fromDegrees(lon, lat), semiMajorAxis: r, semiMinorAxis: r, vertexFormat: MaterialAppearance.MaterialSupport.TEXTURED.vertexFormat }),
-        id: { kind: 'problem', slug: p.slug },
-      }),
-      appearance: new MaterialAppearance({ material: ringMat }),
-    })
-    core.scene.groundPrimitives.add(ring)
-    st.markers.push({ slug: p.slug, bb, ringMat, ring, stop: core.animate(ringMat), phase: i * 1.3 })
+    st.markers.push({ p, bb, top, state: 'rest', lift: 0 })
   })
   applyVisible()
-  st.tick = core.tick((_dt, t) => {
-    for (const m of st.markers) {
-      const sel = m.slug === st.selected
-      const hov = m.slug === st.hover
-      const target = sel ? 1.35 : hov ? 1.18 : 1
-      m.bb.scale += (target - m.bb.scale) * 0.15
-      m.bb.pixelOffset = new Cartesian2(0, Math.sin(t * 1.4 + m.phase) * 4)
-      m.ringMat.uniforms.boost = sel ? 1.7 : 1
+  refresh()
+}
+
+/** Bring images, lift and label pills in line with hover / selection. */
+function refresh() {
+  const moving: M[] = []
+  for (const m of st.markers) {
+    const sel = m.p.slug === st.selected
+    const hov = m.p.slug === st.hover
+    const state: MarkerState = sel ? 'selected' : hov ? 'hover' : 'rest'
+    if (state !== m.state) {
+      m.state = state
+      m.bb.image = markerIcon(DOMAIN_ICON[m.p.domain] ?? DOMAIN_ICON.ecology, state, m.p.domain)
+      // selected / hovered disc renders in front of its neighbours
+      m.bb.eyeOffset = new Cartesian3(0, 0, sel ? -80 : hov ? -40 : 0)
     }
-  })
+    const want = hov || sel ? LIFT : 0
+    if (want !== m.lift) moving.push(m)
+  }
+  if (moving.length) {
+    const from = moving.map((m) => m.lift)
+    core.tween(0.15, (k) => {
+      const e = 1 - Math.pow(1 - k, 3)
+      moving.forEach((m, i) => {
+        const to = m.p.slug === st.hover || m.p.slug === st.selected ? LIFT : 0
+        m.lift = from[i] + (to - from[i]) * e
+        m.bb.pixelOffset = new Cartesian2(0, 2 - m.lift)
+      })
+    })
+  }
+  label('mk-selected', st.selected)
+  label('mk-hover', st.hover && st.hover !== st.selected ? st.hover : null)
+  core.request()
+}
+
+function label(id: string, slug: string | null) {
+  const m = slug ? st.markers.find((x) => x.p.slug === slug) : undefined
+  if (!m || !st.visible) return removeOverlay(id)
+  addOverlay({ id, kind: 'label', pos: m.top, title: m.p.title, tone: 'danger', group: 'markers', gap: LABEL_GAP, strong: true, maxDist: FAR })
 }
 
 export function setSelected(slug: string | null) {
+  if (st.selected === slug) return
   st.selected = slug
-  core.request()
+  refresh()
 }
 export function setHover(slug: string | null) {
+  if (st.hover === slug) return
   st.hover = slug
+  refresh()
 }
 function applyVisible() {
-  for (const c of [st.bbs, st.lines, st.labels]) if (c) c.show = st.visible
-  for (const m of st.markers) m.ring.show = st.visible
+  for (const c of [st.bbs, st.lines]) if (c) c.show = st.visible
 }
 export function setMarkersVisible(v: boolean) {
   st.visible = v
   applyVisible()
+  label('mk-selected', st.selected)
+  label('mk-hover', st.hover && st.hover !== st.selected ? st.hover : null)
 }

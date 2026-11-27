@@ -1,6 +1,7 @@
 /** Owner: 3D/VFX. Geographic constants, presets and small geo helpers for the Oskemen twin. */
 import { Cartesian3, Color, Math as CMath, Transforms, Matrix4 } from 'cesium'
 import type { LonLat, Tone } from '@/types/contracts'
+import { TONE } from '@/ui/tokens'
 
 export const OSKEMEN = { lon: 82.615, lat: 49.952 }
 /** Bounding box of the city layer [w, s, e, n] (also the terrain height grid extent). */
@@ -17,7 +18,7 @@ export interface Shot {
 }
 export const SHOTS: Record<string, Shot> = {
   globe: { lon: 70, lat: 42, heading: 0, pitch: -90, range: 2.2e7 },
-  kazakhstan: { lon: 67.5, lat: 44.2, heading: 0, pitch: -62, range: 3.6e6 },
+  kazakhstan: { lon: 67.2, lat: 46.2, heading: 0, pitch: -72, range: 4.6e6 },
   oskemen: { lon: 82.615, lat: 49.952, heading: -28, pitch: -36, range: 15500 },
   center: { lon: 82.612, lat: 49.955, heading: -20, pitch: -40, range: 5200 },
   industrial: { lon: 82.625, lat: 49.987, heading: 200, pitch: -38, range: 6200 },
@@ -68,16 +69,11 @@ export const EMITTERS: { name: string; lon: number; lat: number; stackH: number 
   { name: 'Согринская ТЭЦ', lon: 82.762, lat: 50.034, stackH: 110 },
 ]
 
-export const TONE_HEX: Record<Tone, string> = {
-  danger: '#ff7a6b',
-  warning: '#ffc24b',
-  success: '#5cf2c2',
-  data: '#3cc8f0',
-  money: '#f5c451',
-  ai: '#9b8cff',
-  neutral: '#b5c8cf',
-}
+/** Contract tones on the map follow the UI: problems/data = ink, solutions/system = green. */
+export const TONE_HEX: Record<Tone, string> = TONE
 export const toneColor = (t: Tone | undefined, alpha = 1) => Color.fromCssColorString(TONE_HEX[t ?? 'data']).withAlpha(alpha)
+/** Is this tone a "solution / made by the system" tone (green) rather than a problem/data tone (ink)? */
+export const isGreenTone = (t: Tone | undefined) => t === 'success' || t === 'ai'
 export const severityTone = (s: number): Tone => (s >= 70 ? 'danger' : s >= 40 ? 'warning' : 'data')
 
 const R = 6378137

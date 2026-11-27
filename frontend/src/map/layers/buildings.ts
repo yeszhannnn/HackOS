@@ -1,4 +1,4 @@
-/** Owner: 3D/VFX. City buildings: footprints extruded into ONE batched Primitive with a custom "dusk twin" shader. */
+/** Owner: 3D/VFX. City buildings: footprints extruded into batched Primitives with a light "clay model" shader. */
 import {
   Appearance,
   Cartesian3,
@@ -15,6 +15,7 @@ import {
   ShowGeometryInstanceAttribute,
   VertexFormat,
 } from 'cesium'
+import { SCENE } from '@/ui/tokens'
 import { core } from '../core'
 import { OSKEMEN, type Shot } from '../geo'
 import { groundHeight } from '../ground'
@@ -102,20 +103,19 @@ in vec3 v_low;
 in vec3 v_nWC;
 float qhash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 void main() {
+  // architectural clay model: soft sky light + one neutral sun, gentle contact shadow at the base
   vec3 n = normalize(v_normalEC);
   vec3 upEC = normalize(czm_normal * ${u.up});
   float roof = smoothstep(0.75, 0.9, dot(n, upEC));
-  float frac = clamp(v_h / v_top, 0.0, 1.0);
   vec3 base = czm_gammaCorrect(v_color.rgb);
   float night = ${u.night};
   float diff = max(dot(n, czm_lightDirectionEC), 0.0);
   float sky = 0.5 + 0.5 * dot(n, upEC);
-  vec3 amb = mix(vec3(0.16, 0.22, 0.26), vec3(0.09, 0.13, 0.17), night);
-  vec3 sun = mix(vec3(1.0, 0.93, 0.82), vec3(0.15, 0.2, 0.3), night);
-  vec3 lit = base * (amb * (0.6 + 0.6 * sky) + sun * diff * 0.95);
-  // ambient occlusion toward the ground
-  lit *= mix(0.55, 1.0, smoothstep(0.0, 9.0, v_h));
-  // windows on walls
+  vec3 amb = mix(vec3(0.64, 0.66, 0.65), vec3(0.12, 0.14, 0.17), night);
+  vec3 sun = mix(vec3(0.42, 0.41, 0.39), vec3(0.03, 0.035, 0.05), night);
+  vec3 lit = base * (amb * (0.72 + 0.28 * sky) + sun * diff);
+  lit *= mix(0.8, 1.0, smoothstep(0.0, 7.0, v_h));
+  // quiet warm windows only after dusk
   vec3 tangent = normalize(cross(v_nWC, ${u.up}) + vec3(1e-5));
   float along = dot(v_low, tangent);
   float fl = v_h / 3.2;
@@ -123,28 +123,20 @@ void main() {
   float win = step(0.3, fract(fl)) * step(fract(fl), 0.78) * step(0.22, fract(col)) * step(fract(col), 0.72);
   win *= (1.0 - roof) * step(1.6, v_h) * step(v_h, v_top - 1.2) * step(8.5, v_top);
   float rnd = qhash(vec3(floor(fl), floor(col), v_color.b * 97.0 + v_color.r * 31.0));
-  vec3 glassDay = vec3(0.32, 0.45, 0.52) * (0.6 + 0.6 * diff);
-  lit = mix(lit, glassDay, win * 0.45 * (1.0 - night));
-  vec3 warm = mix(vec3(1.0, 0.74, 0.38), vec3(0.62, 0.86, 1.0), step(0.82, rnd));
-  lit += warm * win * step(0.42, rnd) * night * 1.15;
-  // roof rim glow + top light
-  float rim = (1.0 - roof) * (1.0 - smoothstep(0.0, 1.4, v_top - v_h));
-  lit += vec3(0.36, 0.95, 0.76) * rim * (0.18 + 0.55 * night) * step(6.0, v_top);
-  lit = mix(lit, lit * 1.08 + vec3(0.02, 0.03, 0.035), roof);
-  // build-up wave
-  lit += vec3(0.36, 0.95, 0.76) * v_wave * 0.9;
-  out_FragColor = vec4(lit, 1.0);
+  lit += ${u.windowColor}.rgb * win * step(0.45, rnd) * night * 0.9;
+  out_FragColor = vec4(min(lit, vec3(1.0)), 1.0);
 }`
 }
 
+const CLAY = Color.fromCssColorString(SCENE.clay)
+const CLAY_COOL = Color.fromCssColorString(SCENE.clayCool)
+const CLAY_DARK = Color.fromCssColorString(SCENE.clayDark)
 function palette(h: number, area: number, seed: number) {
-  // calm concrete/teal-white palette; tall = brighter, big footprint (industrial) = slate
-  const r = (Math.sin(seed * 12.9898) * 43758.5453) % 1
-  const jitter = Math.abs(r) * 0.08
-  if (area > 4000 && h <= 14) return new Color(0.5 + jitter, 0.58 + jitter, 0.6 + jitter, 1)
-  if (h >= 24) return new Color(0.84 + jitter * 0.5, 0.9, 0.92, 1)
-  if (h <= 8) return new Color(0.72 + jitter, 0.7 + jitter, 0.66 + jitter * 0.5, 1)
-  return new Color(0.76 + jitter, 0.8 + jitter, 0.8 + jitter, 1)
+  // paper-white clay: tall = cool white, homes = warm paper, big low footprints (industrial) = quiet grey
+  const r = Math.abs((Math.sin(seed * 12.9898) * 43758.5453) % 1)
+  const j = (r - 0.5) * 0.03
+  const pick = area > 4000 && h <= 14 ? CLAY_DARK : h >= 24 ? CLAY_COOL : CLAY
+  return new Color(pick.red + j, pick.green + j, pick.blue + j, 1)
 }
 
 async function fetchGeojson(): Promise<GeoJSON.FeatureCollection | null> {
@@ -176,7 +168,7 @@ export async function loadBuildings(onReady?: () => void) {
   const material = new Material({
     fabric: {
       type: 'QalaBuildings',
-      uniforms: { centerRTE: new Cartesian3(), up: core.cityUp, centerH: 0, grow: 1e7, growWidth: 900, night: 0 },
+      uniforms: { centerRTE: new Cartesian3(), up: core.cityUp, centerH: 0, grow: 1e7, growWidth: 900, night: 0, windowColor: Color.fromCssColorString(SCENE.window) },
       source: 'czm_material czm_getMaterial(czm_materialInput m) { return czm_getDefaultMaterial(m); }',
     },
   })

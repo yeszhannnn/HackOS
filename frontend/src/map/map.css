@@ -1,4 +1,4 @@
-/* Owner: 3D/VFX. Styles for the Cesium container and 3D-anchored overlays. */
+/* Owner: 3D/VFX. Styles for the Cesium container and the 3D-anchored HTML overlays (tokens only). */
 .qala-map .cesium-viewer,
 .qala-map .cesium-widget,
 .qala-map .cesium-widget canvas {
@@ -14,11 +14,11 @@
   right: 8px !important;
   left: auto !important;
   bottom: 4px !important;
-  opacity: 0.38;
+  opacity: 0.5;
   transform: scale(0.78);
   transform-origin: bottom right;
   font-size: 11px;
-  transition: opacity 0.2s;
+  transition: opacity var(--dur-base) var(--ease-out);
   z-index: 1;
 }
 .qala-map .cesium-viewer-bottom:hover {
@@ -29,7 +29,7 @@
 }
 .qala-map .cesium-credit-textContainer,
 .qala-map .cesium-credit-expand-link {
-  color: #b5c8cf !important;
+  color: var(--color-ink-45) !important;
 }
 .qala-map .cesium-performanceDisplay-defaultContainer {
   top: auto;
@@ -37,104 +37,169 @@
   right: 10px;
 }
 
-@keyframes qala-pop {
-  0% { transform: scale(0.6) translateY(8px); opacity: 0; filter: blur(6px); }
-  100% { transform: scale(1) translateY(0); opacity: 1; filter: blur(0); }
-}
-@keyframes qala-draw {
-  from { stroke-dashoffset: 120; }
-  to { stroke-dashoffset: 0; }
-}
-@keyframes qala-ping {
-  0% { box-shadow: 0 0 0 0 currentColor; }
-  100% { box-shadow: 0 0 0 14px transparent; }
-}
-.qala-pop {
-  animation: qala-pop 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
-  transform-origin: 0 0;
-}
-.qala-dot {
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  left: -5px;
-  top: -5px;
-  border-radius: 99px;
-}
-.qala-lead {
-  stroke-dasharray: 120;
-  animation: qala-draw 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-.qala-card {
-  position: absolute;
-  min-width: 170px;
-  max-width: 260px;
-  padding: 10px 14px 12px;
-  border-radius: 16px;
-  border: 1px solid rgba(181, 200, 207, 0.14);
-  background: linear-gradient(160deg, rgba(18, 33, 42, 0.86), rgba(6, 13, 18, 0.82));
-  backdrop-filter: blur(14px) saturate(1.3);
-  -webkit-backdrop-filter: blur(14px) saturate(1.3);
-  color: #e3edf0;
-  font-family: 'Inter Variable', Inter, system-ui, sans-serif;
-  animation: qala-pop 0.7s 0.15s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-.qala-card-title {
-  font-size: 13px;
-  line-height: 1.25;
-  color: #b5c8cf;
-  letter-spacing: 0.01em;
-}
-.qala-card-value {
-  margin-top: 4px;
-  font-family: 'Unbounded', 'Inter Variable', sans-serif;
-  font-size: 26px;
-  font-weight: 600;
-  line-height: 1.05;
-  letter-spacing: -0.01em;
-}
-.qala-card-unit {
-  margin-left: 6px;
-  font-family: 'Inter Variable', Inter, sans-serif;
-  font-size: 13px;
-  font-weight: 500;
-  color: #b5c8cf;
-}
-.qala-chip-wrap {
+/* ───────── anchored overlays ───────── */
+.qala-anchor {
   position: absolute;
   left: 0;
   top: 0;
-  transform: translate(-50%, calc(-100% - 2px));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  opacity: 0;
+  will-change: transform, opacity;
+  transition: opacity var(--dur-base) var(--ease-out);
 }
-.qala-chip {
+.qala-box {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max-content;
+  will-change: transform;
+}
+
+/* white pill label: name (+ value) */
+.qala-pill {
   display: flex;
   align-items: center;
   gap: 8px;
-  white-space: nowrap;
+  max-width: 300px;
   padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid rgba(181, 200, 207, 0.2);
-  background: rgba(6, 13, 18, 0.78);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  color: #e3edf0;
-  font: 500 14px/1.2 'Inter Variable', Inter, system-ui, sans-serif;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-line);
+  background: var(--color-card);
+  box-shadow: var(--shadow-2);
+  color: var(--color-ink);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.qala-chip-stem {
-  width: 1.5px;
-  height: 26px;
+.qala-pill-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qala-pill-strong {
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+  font-weight: 600;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.qala-pill-value {
+  font-weight: 700;
+}
+.qala-swatch {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  box-shadow: inset 0 0 0 1px rgb(16 32 26 / 0.08);
+}
+
+/* callout card: static number, title, unit */
+.qala-card {
+  min-width: 160px;
+  max-width: 260px;
+  padding: 12px 16px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-line);
+  background: var(--color-card);
+  box-shadow: var(--shadow-2);
+  color: var(--color-ink);
+}
+.qala-card-title {
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  color: var(--color-ink-70);
+}
+.qala-card-value {
+  margin-top: 4px;
+  font-size: 24px;
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.qala-card-unit {
+  margin-left: 6px;
+  font-size: var(--text-caption);
+  font-weight: 500;
+  color: var(--color-ink-70);
+}
+
+/* the anchor point and its hairline stem */
+.qala-pin {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--color-card);
+  box-shadow: var(--shadow-2);
+}
+.qala-stem {
+  position: absolute;
+  left: -0.5px;
+  bottom: 0;
+  width: 1px;
+  background: var(--color-card);
+  box-shadow: 0 0 0 0.5px rgb(16 32 26 / 0.12);
+}
+
+/* before / after split */
+.qala-split-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--color-card);
+  box-shadow: var(--shadow-2);
+}
+.qala-split-handle {
+  position: absolute;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-line);
+  background: var(--color-card);
+  box-shadow: var(--shadow-2);
+  color: var(--color-ink);
+  pointer-events: auto;
+  cursor: ew-resize;
+  transition: border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+}
+.qala-split-handle:hover {
+  border-color: var(--color-line-strong);
+  box-shadow: var(--shadow-3);
 }
 .qala-split-label {
   position: absolute;
   top: 18px;
   padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(6, 13, 18, 0.75);
-  border: 1px solid rgba(181, 200, 207, 0.18);
-  color: #ffc24b;
-  font: 600 14px/1 'Inter Variable', Inter, sans-serif;
-  backdrop-filter: blur(10px);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-line);
+  background: var(--color-card);
+  box-shadow: var(--shadow-2);
+  color: var(--color-ink);
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+  font-weight: 600;
+}
+.qala-split-label[data-after] {
+  border-color: var(--color-green-line);
+  background: var(--color-green-tint);
+  color: var(--color-green-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qala-anchor {
+    transition: none;
+  }
 }
