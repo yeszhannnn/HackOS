@@ -1,0 +1,47 @@
+{"meta": {"prompt": "Сравни регионы по демографии", "model": "gpt-6-luna", "recorded_at": "2026-11-27T18:44:10", "events": 46}}
+{"t": 0, "event": {"type": "step", "id": "understand", "label": "Понимаю вопрос…", "status": "active"}}
+{"t": 554, "event": {"type": "step", "id": "understand", "label": "Понимаю вопрос…", "status": "completed"}}
+{"t": 554, "event": {"type": "step", "id": "s-call_de475c5472234feca187451af0b64a84", "label": "Смотрю, какие данные есть…", "status": "active"}}
+{"t": 554, "event": {"type": "tool", "id": "call_de475c5472234feca187451af0b64a84", "name": "describe_data", "args": {}, "status": "active"}}
+{"t": 616, "event": {"type": "tool", "id": "call_de475c5472234feca187451af0b64a84", "name": "describe_data", "args": {}, "status": "completed", "summary": "Источников: 12, строк: 188369"}}
+{"t": 616, "event": {"type": "step", "id": "s-call_de475c5472234feca187451af0b64a84", "label": "Смотрю, какие данные есть…", "status": "completed", "detail": "Источников: 12, строк: 188369"}}
+{"t": 1909, "event": {"type": "step", "id": "s-call_5ac25d222efb42d5bf44f122bbc185fb", "label": "Ищу статистику…", "status": "active"}}
+{"t": 1909, "event": {"type": "tool", "id": "call_5ac25d222efb42d5bf44f122bbc185fb", "name": "query_data", "args": {"dataset": "observations", "metric": "natural_increase_per_1000", "period": "all", "agg": "avg", "group_by": "year", "geo": "regions", "months": [], "chart": true}, "status": "active"}}
+{"t": 1910, "event": {"type": "step", "id": "s-call_710ebed7efa64123968aa0a32c61faa4", "label": "Ищу статистику…", "status": "active"}}
+{"t": 1910, "event": {"type": "tool", "id": "call_710ebed7efa64123968aa0a32c61faa4", "name": "query_data", "args": {"dataset": "observations", "metric": "net_migration_per_1000", "period": "all", "agg": "avg", "group_by": "year", "geo": "regions", "months": [], "chart": true}, "status": "active"}}
+{"t": 1910, "event": {"type": "step", "id": "s-call_7bd651c28eb448da9ece550ffbec7593", "label": "Строю сцену на карте…", "status": "active"}}
+{"t": 1910, "event": {"type": "tool", "id": "call_7bd651c28eb448da9ece550ffbec7593", "name": "show_on_map", "args": {"actions": "1 шт."}, "status": "active"}}
+{"t": 1955, "event": {"type": "chart", "spec": {"kind": "bar", "title": "Естественный прирост на 1000 жителей, 2024 по регионам", "unit": "‰", "subtitle": "последний период: 2024-01", "x": ["Туркестанская обл.", "Мангистауская обл.", "KZ-SHY", "Кызылординская обл.", "Атырауская обл.", "г. Астана", "Алматинская обл.", "Жамбылская обл.", "Актюбинская обл.", "KZ-ZHT", "KZ-ULY", "г. Алматы", "Западно-Казахстанская обл.", "KZ-ABY", "Карагандинская обл.", "Акмолинская обл.", "Павлодарская обл.", "Костанайская обл.", "Восточно-Казахстанская обл.", "Северо-Казахстанская обл."], "series": [{"name": "Естественный прирост на 1000 жителей, 2024", "data": [20.178240738585526, 19.898278702786502, 19.458242374597997, 16.638280604371353, 16.107657675168127, 15.37375862171523, 14.201833473458176, 13.694159143781718, 12.7860814249768, 10.323835462166526, 10.106712067089058, 9.819653020640471, 7.87763181572791, 6.660492506326311, 4.197799834661505, 3.759417588640236, 2.498418554213025, 0.8613436114700043, 0.4038538407465093, -1.847452150609165], "tone": "data"}], "source": "Бюро нацстатистики: естественное движение и миграция населения по регионам, 2024"}}}
+{"t": 1955, "event": {"type": "tool", "id": "call_5ac25d222efb42d5bf44f122bbc185fb", "name": "query_data", "args": {"dataset": "observations", "metric": "natural_increase_per_1000", "period": "all", "agg": "avg", "group_by": "year", "geo": "regions", "months": [], "chart": true}, "status": "completed", "summary": "Естественный прирост на 1000 жителей, 2024: 20 регионов"}}
+{"t": 1955, "event": {"type": "step", "id": "s-call_5ac25d222efb42d5bf44f122bbc185fb", "label": "Ищу статистику…", "status": "completed", "detail": "Естественный прирост на 1000 жителей, 2024: 20 регионов"}}
+{"t": 1955, "event": {"type": "scene", "actions": [{"type": "flyTo", "target": "kazakhstan", "duration": 5.0, "heading": 0.0, "pitch": 45.0, "range": 2500000.0}]}}
+{"t": 1955, "event": {"type": "tool", "id": "call_7bd651c28eb448da9ece550ffbec7593", "name": "show_on_map", "args": {"actions": "1 шт."}, "status": "completed", "summary": "На карте: flyTo"}}
+{"t": 1955, "event": {"type": "step", "id": "s-call_7bd651c28eb448da9ece550ffbec7593", "label": "Строю сцену на карте…", "status": "completed", "detail": "На карте: flyTo"}}
+{"t": 1955, "event": {"type": "chart", "spec": {"kind": "bar", "title": "Сальдо миграции на 1000 жителей, 2024 (расчёт) по регионам", "unit": "‰", "subtitle": "последний период: 2024-01", "x": ["г. Астана", "г. Алматы", "KZ-SHY", "Алматинская обл.", "Мангистауская обл.", "Актюбинская обл.", "Западно-Казахстанская обл.", "Акмолинская обл.", "Восточно-Казахстанская обл.", "Карагандинская обл.", "Костанайская обл.", "Павлодарская обл.", "Атырауская обл.", "KZ-ULY", "Кызылординская обл.", "Северо-Казахстанская обл.", "Жамбылская обл.", "KZ-ABY", "Туркестанская обл.", "KZ-ZHT"], "series": [{"name": "Сальдо миграции на 1000 жителей, 2024 (расчёт)", "data": [51.27, 18.25, 8.06, 4.53, 3.25, -2.07, -3.95, -4.08, -4.66, -5.45, -6.19, -6.37, -6.63, -11.43, -11.69, -13.2, -13.89, -14.52, -14.65, -15.58], "tone": "data"}], "source": "Бюро нацстатистики: естественное движение и миграция населения по регионам, 2024"}}}
+{"t": 1956, "event": {"type": "tool", "id": "call_710ebed7efa64123968aa0a32c61faa4", "name": "query_data", "args": {"dataset": "observations", "metric": "net_migration_per_1000", "period": "all", "agg": "avg", "group_by": "year", "geo": "regions", "months": [], "chart": true}, "status": "completed", "summary": "Сальдо миграции на 1000 жителей, 2024 (расчёт): 20 регионов"}}
+{"t": 1956, "event": {"type": "step", "id": "s-call_710ebed7efa64123968aa0a32c61faa4", "label": "Ищу статистику…", "status": "completed", "detail": "Сальдо миграции на 1000 жителей, 2024 (расчёт): 20 регионов"}}
+{"t": 3841, "event": {"type": "tool", "id": "call_e84864df25fe401ab752cb8c92de50eb", "name": "final_receipt", "args": {"receipt": "…", "suggestions": ["Покажи лидеров по рождаемости", "Сравни смертность регионов", "Разбери демографию ВКО"]}, "status": "active"}}
+{"t": 3891, "event": {"type": "receipt", "receipt": {"question": "Сравни регионы по демографии", "data": [{"id": "stat_gov_demography_2024", "name": "Бюро нацстатистики: естественное движение и миграция населения по регионам, 2024", "rows": 231, "period": "2024", "url": "https://stat.gov.kz/api/iblock/element/328369/file/ru/"}], "pattern": {"text": "Естественный прирост максимален в Туркестанской области; миграционное сальдо — в Астане. В ВКО оба показателя отрицательно/почти нулевые по росту.", "stat": "2024"}, "problem": {"text": "Различия регионов: естественный рост и миграция распределены неравномерно.", "causes": []}, "solutions": [], "confidence": {"value": 0.82, "method": "Сопоставление региональных показателей БНС за 2024 год", "limitations": ["Миграционный показатель расчётный", "Данные за один год"]}}}}
+{"t": 3891, "event": {"type": "tool", "id": "call_e84864df25fe401ab752cb8c92de50eb", "name": "final_receipt", "args": {"receipt": "…", "suggestions": ["Покажи лидеров по рождаемости", "Сравни смертность регионов", "Разбери демографию ВКО"]}, "status": "completed", "summary": "DI-чек собран"}}
+{"t": 4532, "event": {"type": "step", "id": "write-3", "label": "Формулирую ответ…", "status": "active"}}
+{"t": 4629, "event": {"type": "text", "delta": "В 2024 году есте"}}
+{"t": 4629, "event": {"type": "text", "delta": "ственный прирост"}}
+{"t": 4629, "event": {"type": "text", "delta": " был самым высоким"}}
+{"t": 4630, "event": {"type": "text", "delta": " в Туркестанской"}}
+{"t": 4644, "event": {"type": "text", "delta": " области, а миг"}}
+{"t": 4747, "event": {"type": "text", "delta": "рационный прит"}}
+{"t": 4748, "event": {"type": "text", "delta": "ок — в Астане."}}
+{"t": 4749, "event": {"type": "text", "delta": " В Восточно-Каз"}}
+{"t": 4750, "event": {"type": "text", "delta": "ахстанской области"}}
+{"t": 4829, "event": {"type": "text", "delta": " естественный прир"}}
+{"t": 4829, "event": {"type": "text", "delta": "ост был почти н"}}
+{"t": 4830, "event": {"type": "text", "delta": "улевым, а мигра"}}
+{"t": 4831, "event": {"type": "text", "delta": "ционное сальдо"}}
+{"t": 4882, "event": {"type": "text", "delta": " — отрицательным"}}
+{"t": 4883, "event": {"type": "text", "delta": "; миграционные"}}
+{"t": 4883, "event": {"type": "text", "delta": " значения расч"}}
+{"t": 4884, "event": {"type": "text", "delta": "ётные."}}
+{"t": 4969, "event": {"type": "step", "id": "write-3", "label": "Формулирую ответ…", "status": "completed"}}
+{"t": 4969, "event": {"type": "step", "id": "verify", "label": "Проверка чисел", "status": "completed", "detail": "1 из 1 чисел подтверждены данными"}}
+{"t": 4969, "event": {"type": "suggestions", "items": ["Покажи лидеров по рождаемости", "Сравни смертность регионов", "Разбери демографию ВКО"]}}
+{"t": 4969, "event": {"type": "done"}}

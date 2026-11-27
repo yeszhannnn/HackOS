@@ -86,7 +86,7 @@ export default function ReceiptCard({ receipt }: { receipt: DIReceipt }) {
       body: (
         <div className="space-y-1.5">
           <p>{receipt.problem.text}</p>
-          {receipt.problem.causes?.slice(0, 4).map((c) => (
+          {receipt.problem.causes?.filter((c) => c.share > 0).slice(0, 4).map((c) => (
             <div key={c.name} className="flex items-center gap-2 text-[12px]">
               <span className="w-[42%] truncate text-ink-200" title={c.name}>
                 {c.name}

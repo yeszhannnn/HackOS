@@ -132,7 +132,7 @@ export async function flyTo(target: FlyTarget, o: { duration?: number; heading?:
         { lon: 82.75, lat: 49.55, heading: -10, pitch: -38, range: 110000 },
         dest,
       ],
-      o.duration ?? 7.5,
+      Math.max(o.duration ?? 0, 5.5),
     )
   } else {
     const d = o.duration ?? Math.min(4.5, 1.8 + Math.abs(Math.log(dest.range / from.range)) * 0.35)

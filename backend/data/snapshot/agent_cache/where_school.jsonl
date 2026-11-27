@@ -1,0 +1,52 @@
+{"meta": {"prompt": "Где строить новую школу?", "model": "gpt-6-luna", "recorded_at": "2026-11-27T18:44:05", "events": 51}}
+{"t": 0, "event": {"type": "step", "id": "understand", "label": "Понимаю вопрос…", "status": "active"}}
+{"t": 545, "event": {"type": "step", "id": "understand", "label": "Понимаю вопрос…", "status": "completed"}}
+{"t": 545, "event": {"type": "step", "id": "s-call_ccf804d7a54e47398f6c9161768010e5", "label": "Смотрю, какие данные есть…", "status": "active"}}
+{"t": 545, "event": {"type": "tool", "id": "call_ccf804d7a54e47398f6c9161768010e5", "name": "describe_data", "args": {}, "status": "active"}}
+{"t": 582, "event": {"type": "tool", "id": "call_ccf804d7a54e47398f6c9161768010e5", "name": "describe_data", "args": {}, "status": "completed", "summary": "Источников: 12, строк: 188369"}}
+{"t": 582, "event": {"type": "step", "id": "s-call_ccf804d7a54e47398f6c9161768010e5", "label": "Смотрю, какие данные есть…", "status": "completed", "detail": "Источников: 12, строк: 188369"}}
+{"t": 1591, "event": {"type": "step", "id": "s-call_abedd76576374ca5bbbec466f20db950", "label": "Смотрю найденные проблемы города…", "status": "active"}}
+{"t": 1591, "event": {"type": "tool", "id": "call_abedd76576374ca5bbbec466f20db950", "name": "list_problems", "args": {"city": "oskemen"}, "status": "active"}}
+{"t": 1592, "event": {"type": "step", "id": "s-call_488b4f9d0980436ab2d910b7ed3e8b23", "label": "Ищу объекты на карте…", "status": "active"}}
+{"t": 1592, "event": {"type": "tool", "id": "call_488b4f9d0980436ab2d910b7ed3e8b23", "name": "list_objects", "args": {"kind": "school", "limit": 100}, "status": "active"}}
+{"t": 1592, "event": {"type": "step", "id": "s-call_6d887773f7584f04bdd8ec699ab3497e", "label": "Строю сцену на карте…", "status": "active"}}
+{"t": 1592, "event": {"type": "tool", "id": "call_6d887773f7584f04bdd8ec699ab3497e", "name": "show_on_map", "args": {"actions": "2 шт."}, "status": "active"}}
+{"t": 1639, "event": {"type": "scene", "actions": [{"type": "flyTo", "target": "oskemen", "duration": 5.0, "heading": 0.0, "pitch": 55.0, "range": 16000.0}, {"type": "heatmap", "layer": "schools_load", "enabled": true}]}}
+{"t": 1639, "event": {"type": "tool", "id": "call_6d887773f7584f04bdd8ec699ab3497e", "name": "show_on_map", "args": {"actions": "2 шт."}, "status": "completed", "summary": "На карте: flyTo, heatmap"}}
+{"t": 1639, "event": {"type": "step", "id": "s-call_6d887773f7584f04bdd8ec699ab3497e", "label": "Строю сцену на карте…", "status": "completed", "detail": "На карте: flyTo, heatmap"}}
+{"t": 1639, "event": {"type": "tool", "id": "call_488b4f9d0980436ab2d910b7ed3e8b23", "name": "list_objects", "args": {"kind": "school", "limit": 100}, "status": "completed", "summary": "Объектов «school»: 15"}}
+{"t": 1639, "event": {"type": "step", "id": "s-call_488b4f9d0980436ab2d910b7ed3e8b23", "label": "Ищу объекты на карте…", "status": "completed", "detail": "Объектов «school»: 15"}}
+{"t": 1639, "event": {"type": "chart", "spec": {"kind": "bar", "title": "Проблемы города по остроте", "unit": "из 100", "x": ["Смог и НМУ зимой", "Область стареет и теряет жит", "Высокая заболеваемость раком", "Дефицит тепла и старая ТЭЦ", "Пробки на мостах через Иртыш", "Паводки на Иртыше и Ульбе", "Тяжёлые металлы в реках и по", "Нехватка мест в школах новых"], "series": [{"name": "Острота", "data": [85.0, 80.2, 76.8, 75.0, 74.8, 74.5, 61.9, 61.0], "tone": "danger"}], "source": "Qala AI · Problem Radar"}}}
+{"t": 1639, "event": {"type": "tool", "id": "call_abedd76576374ca5bbbec466f20db950", "name": "list_problems", "args": {"city": "oskemen"}, "status": "completed", "summary": "Найдено проблем: 8"}}
+{"t": 1639, "event": {"type": "step", "id": "s-call_abedd76576374ca5bbbec466f20db950", "label": "Смотрю найденные проблемы города…", "status": "completed", "detail": "Найдено проблем: 8"}}
+{"t": 2244, "event": {"type": "step", "id": "s-call_5c4ad83e5a4541baa9dee1fce064c663", "label": "Открываю проблему и её причины…", "status": "active"}}
+{"t": 2244, "event": {"type": "tool", "id": "call_5c4ad83e5a4541baa9dee1fce064c663", "name": "get_problem", "args": {"slug": "schools"}, "status": "active"}}
+{"t": 2286, "event": {"type": "scene", "actions": [{"type": "flyTo", "target": {"lon": 82.60645, "lat": 49.88582}, "duration": 3.0, "heading": 0.0, "pitch": -40.0, "range": 5000.0}, {"type": "heatmap", "layer": "schools_load", "enabled": true}, {"type": "callout", "at": {"lon": 82.60645, "lat": 49.88582, "height": 80.0}, "title": "Новые микрорайоны", "value": "нехватка школ", "tone": "warning"}]}}
+{"t": 2286, "event": {"type": "chart", "spec": {"kind": "waterfall", "title": "Дефицит мест и что уже строится", "unit": "мест", "x": ["Дефицит ВКО", "Школа 2024", "2 школы 2025", "5 «комфортных»", "2 строятся", "Остаток"], "series": [{"name": "мест", "data": [-6000.0, 600.0, 1000.0, 2100.0, 900.0, -1400.0], "tone": "warning"}], "source": "Акимат ВКО (gov.kz)"}}}
+{"t": 2286, "event": {"type": "metrics", "items": [{"label": "Дефицит мест в ВКО", "value": 6000.0, "unit": "мест", "tone": "danger", "source": "акимат ВКО"}, {"label": "Строится/построено", "value": 4600.0, "unit": "мест", "tone": "success", "source": "акимат ВКО"}, {"label": "Родилось в ВКО за 2024", "value": 8457.0, "unit": "детей", "source": "stat.gov.kz"}]}}
+{"t": 2286, "event": {"type": "tool", "id": "call_5c4ad83e5a4541baa9dee1fce064c663", "name": "get_problem", "args": {"slug": "schools"}, "status": "completed", "summary": "«Нехватка мест в школах новых микрорайонов»: острота 61/100"}}
+{"t": 2286, "event": {"type": "step", "id": "s-call_5c4ad83e5a4541baa9dee1fce064c663", "label": "Открываю проблему и её причины…", "status": "completed", "detail": "«Нехватка мест в школах новых микрорайонов»: острота 61/100"}}
+{"t": 5199, "event": {"type": "tool", "id": "call_128b8699ae2b45a3b54a4f7827c4c261", "name": "final_receipt", "args": {"receipt": "…", "suggestions": ["Показать участок на левобережье", "Сравнить школы и электробусы", "Оценить стоимость строительства"]}, "status": "active"}}
+{"t": 5250, "event": {"type": "receipt", "receipt": {"question": "Где строить новую школу?", "data": [{"id": "akimat_schools", "name": "Акимат ВКО: дефицит мест >6 тыс.; трёхсменных школ нет; новые школы 2024–2025", "rows": 1, "period": "2024–2025", "url": "https://www.gov.kz/memleket/entities/akimvko/press/news/details/1051599?lang=ru"}, {"id": "new_micro", "name": "24.kz: нехватка школ в новых микрорайонах Оскемена", "rows": 1, "period": "2026", "url": "https://24.kz/ru/news/social/752944-nekhvatka-shkol-otmechaetsya-v-novykh-mikrorajonakh-ust-kamenogorska"}, {"id": "stat_births", "url": "https://stat.gov.kz/api/iblock/element/328369/file/ru/", "name": "Бюро нацстатистики: родившиеся в ВКО 2024", "rows": 1, "period": "2024"}, {"id": "core_objects", "name": "Школы Оскемена (OSM amenity=school)", "rows": 15, "period": "2026", "url": "https://www.openstreetmap.org"}], "pattern": {"text": "Нехватка мест отмечена в новых микрорайонах; реестр показывает школы левобережья.", "stat": "6 000 мест по области (акимат)"}, "problem": {"text": "Жильё в новых районах растёт быстрее школьной инфраструктуры.", "causes": [{"name": "Жильё быстрее школ", "share": 0.6}, {"name": "Приток в город", "share": 0.4}]}, "solutions": [{"title": "Две школы по 1200 мест в новых микрорайонах левобережья", "cost_kzt": 14000000000.0, "effect": "+2 400 мест; остаток регионального дефицита с запасом", "score": 49.5}], "confidence": {"value": 0.55, "method": "Сверка акиматских данных и реестра школ; модельная рекомендация.", "limitations": ["Дефицит дан по области, не по городу", "Нет нагрузки по отдельным школам и точных границ новых жилых кварталов"]}}}}
+{"t": 5250, "event": {"type": "tool", "id": "call_128b8699ae2b45a3b54a4f7827c4c261", "name": "final_receipt", "args": {"receipt": "…", "suggestions": ["Показать участок на левобережье", "Сравнить школы и электробусы", "Оценить стоимость строительства"]}, "status": "completed", "summary": "DI-чек собран"}}
+{"t": 5996, "event": {"type": "step", "id": "write-4", "label": "Формулирую ответ…", "status": "active"}}
+{"t": 6106, "event": {"type": "text", "delta": "Лучше разместить"}}
+{"t": 6106, "event": {"type": "text", "delta": " новую школу в"}}
+{"t": 6106, "event": {"type": "text", "delta": " новых микрорай"}}
+{"t": 6107, "event": {"type": "text", "delta": "онах левобереж"}}
+{"t": 6107, "event": {"type": "text", "delta": "ья: там отмечена"}}
+{"t": 6210, "event": {"type": "text", "delta": " нехватка мест"}}
+{"t": 6211, "event": {"type": "text", "delta": ", а реестр показывает"}}
+{"t": 6212, "event": {"type": "text", "delta": ", что школы уже"}}
+{"t": 6212, "event": {"type": "text", "delta": " есть в других"}}
+{"t": 6212, "event": {"type": "text", "delta": " частях района"}}
+{"t": 6333, "event": {"type": "text", "delta": "."}}
+{"t": 6333, "event": {"type": "text", "delta": " Точное место выбрать"}}
+{"t": 6334, "event": {"type": "text", "delta": " пока нельзя —"}}
+{"t": 6334, "event": {"type": "text", "delta": " нет данных о загруз"}}
+{"t": 6388, "event": {"type": "text", "delta": "ке школ и границ"}}
+{"t": 6388, "event": {"type": "text", "delta": "ах жилой застрой"}}
+{"t": 6388, "event": {"type": "text", "delta": "ки."}}
+{"t": 6572, "event": {"type": "step", "id": "write-4", "label": "Формулирую ответ…", "status": "completed"}}
+{"t": 6572, "event": {"type": "suggestions", "items": ["Показать участок на левобережье", "Сравнить школы и электробусы", "Оценить стоимость строительства"]}}
+{"t": 6572, "event": {"type": "done"}}

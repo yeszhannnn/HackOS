@@ -187,7 +187,11 @@ async def run_agent(messages: list[dict], *, client=None) -> AsyncIterator[dict]
                     yield {"type": "tool", "id": item.call_id, "name": item.name, "args": _short_args(args),
                            "status": "active"}
                     deps = [c[3] for c in calls if c[1] not in T.PRESENTATION_TOOLS]
-                    task = asyncio.create_task(_run_tool(ctx, item.name, args, deps))
+                    if item.name == "final_receipt" and deps and not last and rnd < 3:
+                        # the receipt must be written after the model has SEEN the data → defer to next round
+                        task = asyncio.create_task(_deferred_receipt())
+                    else:
+                        task = asyncio.create_task(_run_tool(ctx, item.name, args, deps))
                     calls.append((item.call_id, item.name, args, task))
                 elif et == "response.completed":
                     output_items = list(ev.response.output or [])
@@ -260,6 +264,11 @@ async def run_agent(messages: list[dict], *, client=None) -> AsyncIterator[dict]
 
     yield {"type": "suggestions", "items": ctx.suggestions or DEFAULT_SUGGESTIONS}
     yield {"type": "done"}
+
+
+async def _deferred_receipt() -> T.ToolOutcome:
+    return T.ToolOutcome({"error": "final_receipt rejected: call it in the NEXT turn, after reading the tool results "
+                                   "above, and base every statement on them"}, "DI-чек отложен", ok=False)
 
 
 async def _run_tool(ctx: T.ToolContext, name: str, args: dict, deps: list[asyncio.Task]) -> T.ToolOutcome:

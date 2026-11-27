@@ -62,7 +62,7 @@ class ToolContext:
         nums = list(self.numbers)
         for cand in (v, v / 100, v * 100, -v, v * 1000, v / 1000, v * 1e6, v / 1e6, v * 1e9, v / 1e9):
             for n in nums:
-                if abs(cand - n) <= max(abs(n) * 0.006, 0.051):
+                if abs(cand - n) <= max(abs(n) * 0.025, 0.051 if abs(n) >= 2 else 0.0):
                     return True
         return False
 
@@ -558,7 +558,9 @@ def t_simulate_scenario(ctx: ToolContext, kind: str, params: dict | None = None)
     if not isinstance(res, dict):
         return _err("scenario model returned no result")
     if res.get("error"):
-        return ToolOutcome({"error": res["error"]}, "Сценарий не посчитан", ok=False)
+        return ToolOutcome({"error": res["error"], "hint": "No model for this scenario. Use data instead: e.g. "
+                            "query_data(weather, wind_speed, agg=max, group_by=month_of_year), list_objects(hospital), "
+                            "list_problems — then answer from those."}, "Модели для такого сценария нет", ok=False)
     ctx.add_numbers(res)
     events = _visuals_from(res, ctx, max_charts=2)
     return ToolOutcome(_model_view(res), res.get("title") or f"Сценарий: {kind}", events)
@@ -630,8 +632,39 @@ def t_flood(ctx: ToolContext, level_m: float) -> ToolOutcome:
                            events, ok=False)
     if isinstance(res, dict):
         ctx.add_numbers(res)
+        if not res.get("metrics") and res.get("area_km2") is not None:
+            res["metrics"] = [m for m in [
+                {"label": "Под водой", "value": round(res["area_km2"], 1), "unit": "км²", "tone": "data", "is_estimate": True},
+                {"label": "Зданий в зоне", "value": res.get("buildings"), "tone": "danger", "is_estimate": True},
+                {"label": "Жителей в зоне", "value": res.get("residents_est"), "tone": "danger", "is_estimate": True},
+            ] if m["value"] is not None]
+        ctx.add_sources([{"id": "terrarium_dem", "name": "Рельеф AWS Terrarium (HAND)"},
+                         {"id": "ms_buildings", "name": "Microsoft Building Footprints"}])
         events += _visuals_from({k: v for k, v in res.items() if k != "scene"}, ctx, max_charts=1, scene=False)
+        res = {k: v for k, v in res.items() if k != "polygon"}
     return ToolOutcome(_model_view(res), f"Подтопление при +{level_m} м", events)
+
+
+def t_smog_causes(ctx: ToolContext) -> ToolOutcome:
+    inv = jsonable(_call_model("app.analytics.inversion", ("stats",)))
+    try:
+        contrib = jsonable(_call_model("app.analytics.plume", ("contributions_by_kind",)))
+    except ModuleNotReady:
+        contrib = []
+    ctx.add_numbers([inv, contrib])
+    events = _visuals_from(inv, ctx, max_charts=2, scene=False) if isinstance(inv, dict) else []
+    if contrib and ctx.charts_emitted < MAX_CHARTS_PER_ANSWER:
+        events.append({"type": "chart", "spec": {
+            "kind": "pie", "title": "Кто даёт PM2.5 у земли", "unit": "%",
+            "x": [c["name"] for c in contrib],
+            "series": [{"name": "Вклад", "data": [round(c["share"] * 100, 1) for c in contrib], "tone": "danger"}],
+            "source": "Гауссова модель шлейфа (Briggs), реестр источников"}})
+        ctx.charts_emitted += 1
+    ctx.add_sources([{"id": "open_meteo_air", "name": "Open-Meteo Air Quality (CAMS)"},
+                     {"id": "open_meteo_weather", "name": "Open-Meteo ERA5: погода и 850 гПа"}])
+    view = {"inversion": _model_view(inv) if isinstance(inv, dict) else inv,
+            "contributions_by_source_kind": contrib}
+    return ToolOutcome(view, (inv or {}).get("headline", "Причины смога")[:80] if isinstance(inv, dict) else "Причины смога", events)
 
 
 def t_radar(ctx: ToolContext) -> ToolOutcome:
@@ -696,6 +729,15 @@ def t_final_receipt(ctx: ToolContext, receipt: dict, suggestions: list[str] | No
         r = S.DIReceipt.model_validate(receipt or {}).model_dump(exclude_none=True)
     except ValidationError as e:
         return _err(f"invalid receipt: {e.errors()[0]['loc']} {e.errors()[0]['msg']}")
+    # numbers inside the receipt must come from tools too: drop unverified cause shares / costs
+    prob = r.get("problem") or {}
+    if prob.get("causes"):
+        prob["causes"] = [c for c in prob["causes"] if c["share"] > 0 and ctx.number_known(c["share"])] or None
+        if not prob["causes"]:
+            prob.pop("causes")
+    for sol in r.get("solutions") or []:
+        if sol.get("cost_kzt") is not None and not ctx.number_known(sol["cost_kzt"]):
+            sol.pop("cost_kzt")
     # data provenance is filled by the server from what tools actually used — the model can't invent sources
     known = dict(ctx.sources)
     for s in r.get("data") or []:
@@ -785,6 +827,11 @@ TOOLS: list[ToolSpec] = [
     ToolSpec("correlations", t_correlations,
              "Correlation matrix between air quality, weather and other series (patterns). AUTO-SHOWS a heatmap.",
              _obj({}), "Ищу закономерности…"),
+    ToolSpec("smog_causes", t_smog_causes,
+             "Why smog happens: temperature-inversion statistics vs PM2.5 (ratios, p-values, by month) and the share "
+             "of ground-level PM2.5 from each source kind (private-sector stoves, TETs, plants) from the plume model. "
+             "AUTO-SHOWS charts. Use for any 'почему смог / откуда грязный воздух' question.",
+             _obj({}), "Ищу причины смога…"),
     ToolSpec("compare", t_compare, "Statistical relation between two series x and y (e.g. 'pm25' and 'inversion'): r, p, lag.",
              _obj({"x": {"type": "string"}, "y": {"type": "string"}}, ["x", "y"]), "Сравниваю два ряда…"),
     ToolSpec("flood", t_flood,

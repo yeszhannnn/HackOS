@@ -201,3 +201,13 @@ def test_cache_replay_roundtrip(tmp_path, monkeypatch):
     async def collect():
         return [ev async for ev in cache.replay(e, speed=50)]
     assert [ev["type"] for ev in asyncio.run(collect())] == ["text", "done"]
+
+
+def test_final_receipt_drops_unverified_numbers():
+    ctx = T.ToolContext()
+    ctx.add_numbers({"private_sector": 0.99, "tets": 0.0059})
+    T.run_tool(ctx, "final_receipt", {"receipt": {"problem": {"text": "смог", "causes": [
+        {"name": "печи", "share": 0.99}, {"name": "ТЭЦ", "share": 0.0059}, {"name": "выдумка", "share": 0.37}]},
+        "solutions": [{"title": "газ", "cost_kzt": 123456789}]}, "suggestions": []})
+    assert [c["name"] for c in ctx.receipt["problem"]["causes"]] == ["печи", "ТЭЦ"]
+    assert "cost_kzt" not in ctx.receipt["solutions"][0]

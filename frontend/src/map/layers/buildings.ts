@@ -51,7 +51,6 @@ in vec3 position3DHigh;
 in vec3 position3DLow;
 in vec3 normal;
 in vec4 color;
-in vec2 hgt;
 in float batchId;
 uniform vec3 ${u.centerRTE};
 uniform vec3 ${u.up};
@@ -68,6 +67,7 @@ out vec3 v_low;
 out vec3 v_nWC;
 void main() {
   vec4 p = czm_computePosition();
+  vec2 hgt = czm_batchTable_hgt(batchId);
   vec3 rel = p.xyz - ${u.centerRTE};
   float upd = dot(rel, ${u.up});
   vec3 horiz = rel - ${u.up} * upd;
@@ -191,6 +191,7 @@ export async function loadBuildings(onReady?: () => void) {
     fragmentShaderSource: fs(uni),
     translucent: false,
     closed: true,
+    renderState: (Appearance as unknown as { getDefaultRenderState(t: boolean, c: boolean, r?: unknown): unknown }).getDefaultRenderState(false, true),
   })
 
   const CHUNK = 6000

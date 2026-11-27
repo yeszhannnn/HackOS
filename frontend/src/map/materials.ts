@@ -1,6 +1,14 @@
 /** Owner: 3D/VFX. Custom animated Cesium materials (all driven by a `time` uniform the engine updates each frame). */
 import { Color, Material, buildModuleUrl } from 'cesium'
 
+const NOISE = /* glsl */ `
+float qh(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float qnoise(vec3 x) {
+  vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(qh(i), qh(i + vec3(1,0,0)), f.x), mix(qh(i + vec3(0,1,0)), qh(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(qh(i + vec3(0,0,1)), qh(i + vec3(1,0,1)), f.x), mix(qh(i + vec3(0,1,1)), qh(i + vec3(1,1,1)), f.x), f.y), f.z) * 2.0 - 1.0;
+}`
+
 /** Glowing polyline with flowing pulses and a draw-on `progress`. Use on (Ground)Polyline primitives. */
 export function flowLineMaterial(c1: Color, c2: Color = c1, opts: { dash?: number; speed?: number } = {}) {
   return new Material({
@@ -82,13 +90,13 @@ export function shimmerMaterial(c1: Color, c2: Color) {
     translucent: true,
     fabric: {
       uniforms: { color: c1, color2: c2, time: 0, fade: 0 },
-      source: /* glsl */ `
+      source: NOISE + /* glsl */ `
         czm_material czm_getMaterial(czm_materialInput materialInput) {
           czm_material m = czm_getDefaultMaterial(materialInput);
           vec2 st = materialInput.st;
           float d = distance(st, vec2(0.5)) * 2.0;
-          float n1 = czm_snoise(vec3(st * 6.0, time * 0.12)) * 0.5 + 0.5;
-          float n2 = czm_snoise(vec3(st * 22.0 + 3.1, time * 0.35)) * 0.5 + 0.5;
+          float n1 = qnoise(vec3(st * 6.0, time * 0.12)) * 0.5 + 0.5;
+          float n2 = qnoise(vec3(st * 22.0 + 3.1, time * 0.35)) * 0.5 + 0.5;
           float bands = 0.5 + 0.5 * sin((st.s * 30.0 + n1 * 6.0) - time * 1.2);
           float body = (0.14 + 0.3 * n1 * n2 + 0.08 * bands) * (1.0 - smoothstep(0.75, 1.0, d));
           float rim = smoothstep(0.08, 0.0, abs(d - 0.93)) * 0.9;
@@ -108,12 +116,12 @@ export function swirlMaterial(color: Color) {
     translucent: true,
     fabric: {
       uniforms: { color, time: 0, fade: 0 },
-      source: /* glsl */ `
+      source: NOISE + /* glsl */ `
         czm_material czm_getMaterial(czm_materialInput materialInput) {
           czm_material m = czm_getDefaultMaterial(materialInput);
           vec2 st = materialInput.st;
           float stripes = 0.5 + 0.5 * sin((st.s * 6.2831 * 5.0) + st.t * 9.0 - time * 7.0);
-          float n = czm_snoise(vec3(st.s * 12.0, st.t * 4.0 - time * 0.8, time * 0.3)) * 0.5 + 0.5;
+          float n = qnoise(vec3(st.s * 12.0, st.t * 4.0 - time * 0.8, time * 0.3)) * 0.5 + 0.5;
           float a = (0.12 + 0.28 * stripes * n);
           m.diffuse = color.rgb * (0.6 + 0.6 * n);
           m.alpha = clamp(a * fade, 0.0, 1.0);

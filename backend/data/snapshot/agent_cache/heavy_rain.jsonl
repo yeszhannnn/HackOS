@@ -1,0 +1,44 @@
+{"meta": {"prompt": "Начинается сильный дождь", "model": "gpt-6-luna", "recorded_at": "2026-11-27T18:45:08", "events": 43}}
+{"t": 425, "event": {"type": "step", "id": "understand", "label": "Понимаю вопрос…", "status": "active"}}
+{"t": 426, "event": {"type": "scene", "actions": [{"type": "weather", "kind": "rain", "intensity": 0.85}, {"type": "flyTo", "target": "oskemen"}]}}
+{"t": 2248, "event": {"type": "step", "id": "understand", "label": "Понимаю вопрос…", "status": "completed"}}
+{"t": 2248, "event": {"type": "step", "id": "s-call_c9b831da24014746b242cf50b98278a6", "label": "Смотрю погоду и инверсии…", "status": "active"}}
+{"t": 2248, "event": {"type": "tool", "id": "call_c9b831da24014746b242cf50b98278a6", "name": "query_data", "args": {"dataset": "weather", "metric": "precip", "period": "1y", "agg": "max", "group_by": "month_of_year", "geo": "oskemen", "months": [], "chart": true}, "status": "active"}}
+{"t": 2249, "event": {"type": "step", "id": "s-call_da95fde45b324cdba2ada673fa7035f2", "label": "Считаю зону подтопления…", "status": "active"}}
+{"t": 2249, "event": {"type": "tool", "id": "call_da95fde45b324cdba2ada673fa7035f2", "name": "flood", "args": {"level_m": 0.5}, "status": "active"}}
+{"t": 2249, "event": {"type": "step", "id": "s-call_be835e66896a4236aac192cc97ee31c1", "label": "Строю сцену на карте…", "status": "active"}}
+{"t": 2249, "event": {"type": "tool", "id": "call_be835e66896a4236aac192cc97ee31c1", "name": "show_on_map", "args": {"actions": "2 шт."}, "status": "active"}}
+{"t": 2329, "event": {"type": "scene", "actions": [{"type": "flyTo", "target": "oskemen", "duration": 5.0, "heading": 0.0, "pitch": 55.0, "range": 22000.0}, {"type": "weather", "kind": "rain", "intensity": 0.85}]}}
+{"t": 2329, "event": {"type": "tool", "id": "call_be835e66896a4236aac192cc97ee31c1", "name": "show_on_map", "args": {"actions": "2 шт."}, "status": "completed", "summary": "На карте: flyTo, weather"}}
+{"t": 2329, "event": {"type": "step", "id": "s-call_be835e66896a4236aac192cc97ee31c1", "label": "Строю сцену на карте…", "status": "completed", "detail": "На карте: flyTo, weather"}}
+{"t": 2331, "event": {"type": "chart", "spec": {"kind": "bar", "title": "Осадки по месяцам", "subtitle": "max · 1y", "unit": "мм", "x": ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"], "series": [{"name": "Осадки", "data": [1.1, 2.5, 4.0, 3.0, 4.3, 6.5, 4.9, 3.1, 0.8, 3.0, 1.9, 1.7], "tone": "data"}], "source": "Open-Meteo open data (AWS S3): ERA5 + GFS, погода и 850 гПа"}}}
+{"t": 2331, "event": {"type": "tool", "id": "call_c9b831da24014746b242cf50b98278a6", "name": "query_data", "args": {"dataset": "weather", "metric": "precip", "period": "1y", "agg": "max", "group_by": "month_of_year", "geo": "oskemen", "months": [], "chart": true}, "status": "completed", "summary": "Погода: 8760 записей, среднее 3.07"}}
+{"t": 2331, "event": {"type": "step", "id": "s-call_c9b831da24014746b242cf50b98278a6", "label": "Смотрю погоду и инверсии…", "status": "completed", "detail": "Погода: 8760 записей, среднее 3.07"}}
+{"t": 4882, "event": {"type": "scene", "actions": [{"type": "flood", "level_m": 0.5}]}}
+{"t": 4882, "event": {"type": "chart", "spec": {"kind": "area", "title": "Сколько земли уйдёт под воду", "subtitle": "площадь затопления при подъёме воды", "unit": "км²", "x": ["+0.5 м", "+1 м", "+1.5 м", "+2 м", "+3 м", "+4 м", "+5 м", "+6 м"], "series": [{"name": "Площадь", "data": [3.88, 13.07, 21.72, 34.19, 60.45, 83.92, 105.9, 124.3], "tone": "data"}], "source": "Рельеф AWS Terrarium, метод HAND"}}}
+{"t": 4882, "event": {"type": "metrics", "items": [{"label": "Под водой", "value": 3.9, "unit": "км²", "tone": "data", "is_estimate": true}, {"label": "Зданий в зоне", "value": 117.0, "tone": "danger", "is_estimate": true}, {"label": "Жителей в зоне", "value": 1997.0, "tone": "danger", "is_estimate": true}]}}
+{"t": 4882, "event": {"type": "tool", "id": "call_da95fde45b324cdba2ada673fa7035f2", "name": "flood", "args": {"level_m": 0.5}, "status": "completed", "summary": "Подтопление при +0.5 м"}}
+{"t": 4882, "event": {"type": "step", "id": "s-call_da95fde45b324cdba2ada673fa7035f2", "label": "Считаю зону подтопления…", "status": "completed", "detail": "Подтопление при +0.5 м"}}
+{"t": 7035, "event": {"type": "tool", "id": "call_eba2796c136e4b2580414891c6343a21", "name": "final_receipt", "args": {"receipt": "…", "suggestions": ["Проверить уровень Иртыша", "Показать риск подтопления районов", "Посмотреть прогноз осадков на сутки"]}, "status": "active"}}
+{"t": 7112, "event": {"type": "receipt", "receipt": {"question": "Сильный дождь и возможные последствия для Усть-Каменогорска", "data": [{"id": "open_meteo_weather", "name": "Open-Meteo open data (AWS S3): ERA5 + GFS, погода и 850 гПа", "rows": 43003, "period": "2022-01-01 — 2026-11-27", "url": "https://registry.opendata.aws/open-meteo/"}, {"id": "terrarium_dem", "name": "Рельеф AWS Terrarium (HAND)"}, {"id": "ms_buildings", "name": "Microsoft Building Footprints"}], "pattern": {"text": "Максимум месячных почасовых максимумов осадков приходится на июнь.", "stat": "max = 6.5 мм"}, "problem": {"text": "При условном подъёме воды затапливаемая зона связана с руслом; это не прогноз дождевого паводка.", "causes": []}, "solutions": [], "confidence": {"value": 0.42, "method": "Сценарная оценка статического затопления по HAND и рельефу.", "limitations": ["Уровень воды задан условно, не рассчитан по осадкам.", "Модель не учитывает скорость и длительность потока.", "Рельеф и защитные сооружения имеют погрешности."]}}}}
+{"t": 7112, "event": {"type": "tool", "id": "call_eba2796c136e4b2580414891c6343a21", "name": "final_receipt", "args": {"receipt": "…", "suggestions": ["Проверить уровень Иртыша", "Показать риск подтопления районов", "Посмотреть прогноз осадков на сутки"]}, "status": "completed", "summary": "DI-чек собран"}}
+{"t": 7754, "event": {"type": "step", "id": "write-2", "label": "Формулирую ответ…", "status": "active"}}
+{"t": 7861, "event": {"type": "text", "delta": "На карте показ"}}
+{"t": 7861, "event": {"type": "text", "delta": "ан сильный дожд"}}
+{"t": 7862, "event": {"type": "text", "delta": "ь, но это не подтверж"}}
+{"t": 7952, "event": {"type": "text", "delta": "дение фактичес"}}
+{"t": 7952, "event": {"type": "text", "delta": "кой погоды."}}
+{"t": 7952, "event": {"type": "text", "delta": " При условном подъ"}}
+{"t": 7953, "event": {"type": "text", "delta": "ёме воды на 0,"}}
+{"t": 8064, "event": {"type": "text", "delta": "5 м модель оцени"}}
+{"t": 8064, "event": {"type": "text", "delta": "вает возможное"}}
+{"t": 8065, "event": {"type": "text", "delta": " затопление в "}}
+{"t": 8065, "event": {"type": "text", "delta": "3,9 км²; это не"}}
+{"t": 8153, "event": {"type": "text", "delta": " прогноз павод"}}
+{"t": 8153, "event": {"type": "text", "delta": "ка от дождя и не"}}
+{"t": 8154, "event": {"type": "text", "delta": " учитывает его"}}
+{"t": 8154, "event": {"type": "text", "delta": " длительность."}}
+{"t": 8486, "event": {"type": "step", "id": "write-2", "label": "Формулирую ответ…", "status": "completed"}}
+{"t": 8487, "event": {"type": "step", "id": "verify", "label": "Проверка чисел", "status": "completed", "detail": "2 из 2 чисел подтверждены данными"}}
+{"t": 8487, "event": {"type": "suggestions", "items": ["Проверить уровень Иртыша", "Показать риск подтопления районов", "Посмотреть прогноз осадков на сутки"]}}
+{"t": 8487, "event": {"type": "done"}}

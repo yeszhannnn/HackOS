@@ -1,0 +1,46 @@
+{"meta": {"prompt": "Почему зимой смог?", "model": "gpt-6-luna", "recorded_at": "2026-11-27T18:43:59", "events": 45}}
+{"t": 0, "event": {"type": "step", "id": "understand", "label": "Понимаю вопрос…", "status": "active"}}
+{"t": 0, "event": {"type": "scene", "actions": [{"type": "weather", "kind": "smog", "intensity": 0.8}, {"type": "flyTo", "target": "industrial"}]}}
+{"t": 1482, "event": {"type": "step", "id": "understand", "label": "Понимаю вопрос…", "status": "completed"}}
+{"t": 1482, "event": {"type": "step", "id": "s-call_8d658d3df30d4e89b696971d6a2a0e23", "label": "Ищу причины смога…", "status": "active"}}
+{"t": 1482, "event": {"type": "tool", "id": "call_8d658d3df30d4e89b696971d6a2a0e23", "name": "smog_causes", "args": {}, "status": "active"}}
+{"t": 1483, "event": {"type": "step", "id": "s-call_ed2257a293e2455886640fe3bf7afa97", "label": "Ищу данные о качестве воздуха…", "status": "active"}}
+{"t": 1483, "event": {"type": "tool", "id": "call_ed2257a293e2455886640fe3bf7afa97", "name": "query_data", "args": {"dataset": "air", "metric": "pm25", "period": "1y", "agg": "avg", "group_by": "month_of_year", "geo": "oskemen", "months": [12, 1, 2], "chart": true}, "status": "active"}}
+{"t": 1484, "event": {"type": "step", "id": "s-call_5cf44ad301654cebaf867db8d55704e7", "label": "Строю сцену на карте…", "status": "active"}}
+{"t": 1484, "event": {"type": "tool", "id": "call_5cf44ad301654cebaf867db8d55704e7", "name": "show_on_map", "args": {"actions": "4 шт."}, "status": "active"}}
+{"t": 1539, "event": {"type": "scene", "actions": [{"type": "flyTo", "target": "industrial", "duration": 5.0, "heading": 0.0, "pitch": 55.0, "range": 12000.0}, {"type": "inversion", "enabled": true, "height_m": 300.0}, {"type": "plume", "enabled": true, "wind_dir_deg": 0.0, "wind_speed": 2.0, "emission_scale": 1.0}, {"type": "weather", "kind": "smog", "intensity": 0.7}]}}
+{"t": 1539, "event": {"type": "tool", "id": "call_5cf44ad301654cebaf867db8d55704e7", "name": "show_on_map", "args": {"actions": "4 шт."}, "status": "completed", "summary": "На карте: flyTo, inversion, plume, weather"}}
+{"t": 1539, "event": {"type": "step", "id": "s-call_5cf44ad301654cebaf867db8d55704e7", "label": "Строю сцену на карте…", "status": "completed", "detail": "На карте: flyTo, inversion, plume, weather"}}
+{"t": 1539, "event": {"type": "chart", "spec": {"kind": "bar", "title": "PM2.5 по месяцам", "subtitle": "avg · 1y", "unit": "мкг/м³", "x": ["янв", "фев", "мар", "дек"], "series": [{"name": "PM2.5", "data": [12.385, 11.3, 25.54, 9.141], "tone": "danger"}], "source": "Open-Meteo Air Quality (CAMS global), Оскемен"}}}
+{"t": 1539, "event": {"type": "tool", "id": "call_ed2257a293e2455886640fe3bf7afa97", "name": "query_data", "args": {"dataset": "air", "metric": "pm25", "period": "1y", "agg": "avg", "group_by": "month_of_year", "geo": "oskemen", "months": [12, 1, 2], "chart": true}, "status": "completed", "summary": "Качество воздуха: 2160 записей, среднее 14.59"}}
+{"t": 1539, "event": {"type": "step", "id": "s-call_ed2257a293e2455886640fe3bf7afa97", "label": "Ищу данные о качестве воздуха…", "status": "completed", "detail": "Качество воздуха: 2160 записей, среднее 14.59"}}
+{"t": 1942, "event": {"type": "chart", "spec": {"kind": "bar", "title": "Как часто воздух «заперт» инверсией", "subtitle": "доля часов с инверсией и «ловушкой» (инверсия + ветер < 1,5 м/с), по месяцам", "unit": "% часов", "x": ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"], "series": [{"name": "Инверсия", "data": [61.2, 68.4, 49.5, 17.7, 12.8, 22.3, 18.0, 15.3, 12.7, 12.6, 42.4, 57.1], "tone": "warning"}, {"name": "Ловушка: инверсия и штиль", "data": [28.7, 34.3, 23.4, 6.8, 3.1, 9.6, 7.3, 5.2, 6.2, 4.0, 10.4, 22.4], "tone": "danger"}], "source": "Open-Meteo/CAMS + 850 гПа; 2023-11-19…2026-11-27"}}}
+{"t": 1942, "event": {"type": "chart", "spec": {"kind": "bar", "title": "Смог при инверсии и без неё", "subtitle": "медиана PM2.5 по месяцам", "unit": "мкг/м³", "x": ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"], "series": [{"name": "С инверсией", "data": [11.4, 12.6, 16.0, 13.0, 4.7, 8.0, 7.7, 5.0, 4.9, 6.4, 6.9, 8.8], "tone": "danger"}, {"name": "Без инверсии", "data": [6.2, 6.9, 8.3, 9.0, 6.4, 9.0, 9.7, 7.3, 6.2, 6.3, 4.4, 6.0], "tone": "data"}], "source": "Open-Meteo/CAMS + 850 гПа; 2023-11-19…2026-11-27"}}}
+{"t": 1942, "event": {"type": "chart", "spec": {"kind": "pie", "title": "Кто даёт PM2.5 у земли", "unit": "%", "x": ["частный сектор (печи)", "ТЭЦ", "завод"], "series": [{"name": "Вклад", "data": [92.8, 4.2, 3.0], "tone": "danger"}], "source": "Гауссова модель шлейфа (Briggs), реестр источников"}}}
+{"t": 1942, "event": {"type": "tool", "id": "call_8d658d3df30d4e89b696971d6a2a0e23", "name": "smog_causes", "args": {}, "status": "completed", "summary": "Когда над городом инверсия, PM2.5 в отопительный сезон в 1.6 раза выше (медиана "}}
+{"t": 1942, "event": {"type": "step", "id": "s-call_8d658d3df30d4e89b696971d6a2a0e23", "label": "Ищу причины смога…", "status": "completed", "detail": "Когда над городом инверсия, PM2.5 в отопительный сезон в 1.6 раза выше (медиана "}}
+{"t": 4599, "event": {"type": "tool", "id": "call_e11ba2eae22c4808b3d2a972a646bce7", "name": "final_receipt", "args": {"receipt": "…", "suggestions": ["Как часто зимой бывает инверсия?", "Какие меры снизят выбросы печей?", "Покажи прогноз смога на 72 часа."]}, "status": "active"}}
+{"t": 4663, "event": {"type": "receipt", "receipt": {"question": "Почему зимой смог?", "data": [{"id": "open_meteo_air", "name": "Open-Meteo Air Quality (CAMS global), Оскемен", "rows": 37843, "period": "2022-08-04 — 2026-11-27", "url": "https://air-quality-api.open-meteo.com/v1/air-quality"}, {"id": "open_meteo_weather", "name": "Open-Meteo ERA5: погода и 850 гПа", "rows": 26493, "period": "2023-11-19…2026-11-27", "url": "https://open-meteo.com/en/docs/historical-forecast-api"}], "pattern": {"text": "При инверсии PM2.5 отопительного сезона выше; инверсия с тихой погодой удерживает загрязнение у земли.", "stat": "r = 0.396, p < 0.001"}, "problem": {"text": "Зимой загрязнения накапливаются у земли; модельный вклад источников: частные печи 92.8%, ТЭЦ 4.2%, заводы 3.0%.", "causes": [{"name": "частный сектор (печи)", "share": 0.9277}, {"name": "ТЭЦ", "share": 0.0422}, {"name": "завод", "share": 0.0298}]}, "solutions": [], "confidence": {"value": 0.78, "method": "Сравнение PM2.5 при инверсии и без неё; корреляция Спирмена и модельный plume для источников.", "limitations": ["CAMS — модельное разрешение около 40 км, локальные пики могут быть ниже.", "Инверсия оценена по температурам у земли и на 850 гПа.", "Доли источников — оценка модели plume."]}}}}
+{"t": 4663, "event": {"type": "tool", "id": "call_e11ba2eae22c4808b3d2a972a646bce7", "name": "final_receipt", "args": {"receipt": "…", "suggestions": ["Как часто зимой бывает инверсия?", "Какие меры снизят выбросы печей?", "Покажи прогноз смога на 72 часа."]}, "status": "completed", "summary": "DI-чек собран"}}
+{"t": 5144, "event": {"type": "step", "id": "write-2", "label": "Формулирую ответ…", "status": "active"}}
+{"t": 5255, "event": {"type": "text", "delta": "Зимой частные печ"}}
+{"t": 5255, "event": {"type": "text", "delta": "и дают основную"}}
+{"t": 5256, "event": {"type": "text", "delta": " долю выбросов"}}
+{"t": 5354, "event": {"type": "text", "delta": ", а температур"}}
+{"t": 5355, "event": {"type": "text", "delta": "ная инверсия и"}}
+{"t": 5355, "event": {"type": "text", "delta": " слабый ветер удерж"}}
+{"t": 5355, "event": {"type": "text", "delta": "ивают загрязнение"}}
+{"t": 5356, "event": {"type": "text", "delta": " у земли."}}
+{"t": 5485, "event": {"type": "text", "delta": " По модели, при"}}
+{"t": 5486, "event": {"type": "text", "delta": " инверсии PM2."}}
+{"t": 5486, "event": {"type": "text", "delta": "5 в отопительный"}}
+{"t": 5487, "event": {"type": "text", "delta": " сезон выше примерно"}}
+{"t": 5605, "event": {"type": "text", "delta": " в 1,6 раза; при"}}
+{"t": 5605, "event": {"type": "text", "delta": "оритет — снижать"}}
+{"t": 5606, "event": {"type": "text", "delta": " выбросы от печ"}}
+{"t": 5610, "event": {"type": "text", "delta": "ного отопления"}}
+{"t": 5610, "event": {"type": "text", "delta": "."}}
+{"t": 5703, "event": {"type": "step", "id": "write-2", "label": "Формулирую ответ…", "status": "completed"}}
+{"t": 5703, "event": {"type": "step", "id": "verify", "label": "Проверка чисел", "status": "completed", "detail": "1 из 1 чисел подтверждены данными"}}
+{"t": 5703, "event": {"type": "suggestions", "items": ["Как часто зимой бывает инверсия?", "Какие меры снизят выбросы печей?", "Покажи прогноз смога на 72 часа."]}}
+{"t": 5703, "event": {"type": "done"}}

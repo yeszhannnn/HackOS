@@ -1,0 +1,50 @@
+{"meta": {"prompt": "Над городом торнадо", "model": "gpt-6-luna", "recorded_at": "2026-11-27T18:43:53", "events": 49}}
+{"t": 0, "event": {"type": "step", "id": "understand", "label": "Понимаю вопрос…", "status": "active"}}
+{"t": 0, "event": {"type": "scene", "actions": [{"type": "weather", "kind": "tornado", "intensity": 1.0}, {"type": "flyTo", "target": "oskemen"}]}}
+{"t": 1506, "event": {"type": "step", "id": "understand", "label": "Понимаю вопрос…", "status": "completed"}}
+{"t": 1506, "event": {"type": "step", "id": "s-call_c639c317e6c14154acf942b573059cbf", "label": "Строю сцену на карте…", "status": "active"}}
+{"t": 1506, "event": {"type": "tool", "id": "call_c639c317e6c14154acf942b573059cbf", "name": "show_on_map", "args": {"actions": "2 шт."}, "status": "active"}}
+{"t": 1507, "event": {"type": "step", "id": "s-call_f115b96a987f476fb259ae116fd7e158", "label": "Смотрю погоду и инверсии…", "status": "active"}}
+{"t": 1507, "event": {"type": "tool", "id": "call_f115b96a987f476fb259ae116fd7e158", "name": "query_data", "args": {"dataset": "weather", "metric": "wind_speed", "period": "all", "agg": "max", "group_by": "month_of_year", "geo": "oskemen", "months": [], "chart": true}, "status": "active"}}
+{"t": 1508, "event": {"type": "step", "id": "s-call_49214342e5cd46f8b5f67199c1ceb10a", "label": "Ищу объекты на карте…", "status": "active"}}
+{"t": 1508, "event": {"type": "tool", "id": "call_49214342e5cd46f8b5f67199c1ceb10a", "name": "list_objects", "args": {"kind": "hospital", "limit": 50}, "status": "active"}}
+{"t": 1545, "event": {"type": "scene", "actions": [{"type": "flyTo", "target": "oskemen", "duration": 6.0, "heading": 0.0, "pitch": 55.0, "range": 16000.0}, {"type": "weather", "kind": "tornado", "intensity": 0.8}]}}
+{"t": 1545, "event": {"type": "tool", "id": "call_c639c317e6c14154acf942b573059cbf", "name": "show_on_map", "args": {"actions": "2 шт."}, "status": "completed", "summary": "На карте: flyTo, weather"}}
+{"t": 1545, "event": {"type": "step", "id": "s-call_c639c317e6c14154acf942b573059cbf", "label": "Строю сцену на карте…", "status": "completed", "detail": "На карте: flyTo, weather"}}
+{"t": 1545, "event": {"type": "tool", "id": "call_49214342e5cd46f8b5f67199c1ceb10a", "name": "list_objects", "args": {"kind": "hospital", "limit": 50}, "status": "completed", "summary": "Объектов «hospital»: 5"}}
+{"t": 1545, "event": {"type": "step", "id": "s-call_49214342e5cd46f8b5f67199c1ceb10a", "label": "Ищу объекты на карте…", "status": "completed", "detail": "Объектов «hospital»: 5"}}
+{"t": 1545, "event": {"type": "chart", "spec": {"kind": "bar", "title": "Ветер по месяцам", "subtitle": "max · all", "unit": "м/с", "x": ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"], "series": [{"name": "Ветер", "data": [13.7, 9.732, 8.496, 11.183, 10.645, 14.56, 11.322, 13.764, 8.502, 9.918, 9.335, 8.548], "tone": "data"}], "source": "Open-Meteo open data (AWS S3): ERA5 + GFS, погода и 850 гПа"}}}
+{"t": 1545, "event": {"type": "tool", "id": "call_f115b96a987f476fb259ae116fd7e158", "name": "query_data", "args": {"dataset": "weather", "metric": "wind_speed", "period": "all", "agg": "max", "group_by": "month_of_year", "geo": "oskemen", "months": [], "chart": true}, "status": "completed", "summary": "Погода: 43003 записей, среднее 10.81"}}
+{"t": 1545, "event": {"type": "step", "id": "s-call_f115b96a987f476fb259ae116fd7e158", "label": "Смотрю погоду и инверсии…", "status": "completed", "detail": "Погода: 43003 записей, среднее 10.81"}}
+{"t": 3399, "event": {"type": "step", "id": "s-call_0f117c9dca274fcaabd60fc9e4973c5e", "label": "Строю сцену на карте…", "status": "active"}}
+{"t": 3399, "event": {"type": "tool", "id": "call_0f117c9dca274fcaabd60fc9e4973c5e", "name": "show_on_map", "args": {"actions": "5 шт."}, "status": "active"}}
+{"t": 3459, "event": {"type": "scene", "actions": [{"type": "callout", "at": {"lon": 82.5678, "lat": 50.0183, "height": 100.0}, "title": "Больница — пункт помощи", "value": "Больница", "unit": "", "tone": "warning", "id": "tornado-aid-1"}, {"type": "callout", "at": {"lon": 82.6028, "lat": 49.9611, "height": 100.0}, "title": "Больница — пункт помощи", "value": "Больница", "unit": "", "tone": "warning", "id": "tornado-aid-2"}, {"type": "callout", "at": {"lon": 82.6021, "lat": 49.9603, "height": 100.0}, "title": "Больница — пункт помощи", "value": "Больница", "unit": "", "tone": "warning", "id": "tornado-aid-3"}, {"type": "callout", "at": {"lon": 82.607, "lat": 49.886, "height": 100.0}, "title": "Больница — пункт помощи", "value": "Больница", "unit": "", "tone": "warning", "id": "tornado-aid-4"}, {"type": "callout", "at": {"lon": 82.633, "lat": 49.959, "height": 100.0}, "title": "Больница — пункт помощи", "value": "Больница", "unit": "", "tone": "warning", "id": "tornado-aid-5"}]}}
+{"t": 3459, "event": {"type": "tool", "id": "call_0f117c9dca274fcaabd60fc9e4973c5e", "name": "show_on_map", "args": {"actions": "5 шт."}, "status": "completed", "summary": "На карте: callout"}}
+{"t": 3459, "event": {"type": "step", "id": "s-call_0f117c9dca274fcaabd60fc9e4973c5e", "label": "Строю сцену на карте…", "status": "completed", "detail": "На карте: callout"}}
+{"t": 5618, "event": {"type": "tool", "id": "call_5e0dd20829ca4e4d8f4cf4f4a11ddfc5", "name": "final_receipt", "args": {"receipt": "…", "suggestions": ["Как подготовиться к сильному ветру?", "Где ближайшие больницы?", "Покажи прогноз погоды"]}, "status": "active"}}
+{"t": 5660, "event": {"type": "receipt", "receipt": {"question": "Торнадо над городом", "data": [{"id": "open_meteo_weather", "name": "Open-Meteo open data (AWS S3): ERA5 + GFS, погода и 850 гПа", "rows": 43003, "period": "2022-01-01 — 2026-11-27", "url": "https://registry.opendata.aws/open-meteo/"}], "pattern": {"text": "Исторические месячные максимумы скорости ветра различаются по месяцам; модель ущерба от торнадо отсутствует.", "stat": "max = 14.56 м/с"}, "problem": {"text": "Сценарий торнадо показан на карте; последствия нельзя количественно оценить этой моделью.", "causes": []}, "solutions": [{"title": "Использовать ближайшие больницы как пункты помощи", "cost_kzt": 0.0, "effect": "Отмечены на карте", "score": 0.5}], "confidence": {"value": 0.35, "method": "Сопоставление исторической погоды и карты больниц; без модели торнадо", "limitations": ["Исторический ветер не является прогнозом торнадо", "Нет модели ущерба и маршрута торнадо"]}}}}
+{"t": 5660, "event": {"type": "tool", "id": "call_5e0dd20829ca4e4d8f4cf4f4a11ddfc5", "name": "final_receipt", "args": {"receipt": "…", "suggestions": ["Как подготовиться к сильному ветру?", "Где ближайшие больницы?", "Покажи прогноз погоды"]}, "status": "completed", "summary": "DI-чек собран"}}
+{"t": 6119, "event": {"type": "step", "id": "write-3", "label": "Формулирую ответ…", "status": "active"}}
+{"t": 6184, "event": {"type": "text", "delta": "На карте показ"}}
+{"t": 6184, "event": {"type": "text", "delta": "ан сценарий тор"}}
+{"t": 6185, "event": {"type": "text", "delta": "надо, а больницы"}}
+{"t": 6186, "event": {"type": "text", "delta": " отмечены как пунк"}}
+{"t": 6186, "event": {"type": "text", "delta": "ты помощи."}}
+{"t": 6282, "event": {"type": "text", "delta": " Исторические меся"}}
+{"t": 6282, "event": {"type": "text", "delta": "чные максимумы"}}
+{"t": 6283, "event": {"type": "text", "delta": " ветра — до 14"}}
+{"t": 6285, "event": {"type": "text", "delta": ",56 м/с, но это"}}
+{"t": 6300, "event": {"type": "text", "delta": " не прогноз: модели"}}
+{"t": 6412, "event": {"type": "text", "delta": " оценки ущерба"}}
+{"t": 6413, "event": {"type": "text", "delta": " от торнадо у нас"}}
+{"t": 6414, "event": {"type": "text", "delta": " нет."}}
+{"t": 6419, "event": {"type": "text", "delta": " Следуйте предупреж"}}
+{"t": 6420, "event": {"type": "text", "delta": "дениям экстренных"}}
+{"t": 6521, "event": {"type": "text", "delta": " служб и укрой"}}
+{"t": 6521, "event": {"type": "text", "delta": "тесь в капитальном"}}
+{"t": 6521, "event": {"type": "text", "delta": " здании, подаль"}}
+{"t": 6522, "event": {"type": "text", "delta": "ше от окон."}}
+{"t": 6635, "event": {"type": "step", "id": "write-3", "label": "Формулирую ответ…", "status": "completed"}}
+{"t": 6635, "event": {"type": "step", "id": "verify", "label": "Проверка чисел", "status": "completed", "detail": "1 из 1 чисел подтверждены данными"}}
+{"t": 6635, "event": {"type": "suggestions", "items": ["Как подготовиться к сильному ветру?", "Где ближайшие больницы?", "Покажи прогноз погоды"]}}
+{"t": 6635, "event": {"type": "done"}}

@@ -14,6 +14,7 @@ const TOOL_META: Record<string, { label: string; icon: React.ElementType }> = {
   simulate_scenario: { label: 'Сценарий', icon: Sigma },
   forecast_nmu: { label: 'Прогноз НМУ', icon: CloudLightning },
   plume: { label: 'Шлейф', icon: Wind },
+  smog_causes: { label: 'Причины смога', icon: Wind },
   correlations: { label: 'Корреляции', icon: Sparkles },
   compare: { label: 'Сравнение', icon: Sparkles },
   flood: { label: 'Паводок', icon: Waves },
@@ -73,6 +74,7 @@ export default function Timeline({ m }: { m: UIMessage }) {
                 doneColor="#5cf2c2"
                 errorColor="#ff7a6b"
                 showTimer={false}
+                className="[&_[data-state=in]]:![filter:none] [&_[data-state=in]]:!opacity-100"
               />
             )
           })}
