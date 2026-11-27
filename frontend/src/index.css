@@ -340,3 +340,39 @@
     transition-duration: 0.01ms !important;
   }
 }
+/* ───────────── UI agent additions (additive) ───────────── */
+@layer components {
+  /* living aurora blobs (CSS only — safe over the map) */
+  .qala-aurora {
+    background:
+      radial-gradient(40% 50% at 20% 30%, rgb(92 242 194 / 0.16), transparent 70%),
+      radial-gradient(35% 45% at 80% 25%, rgb(155 140 255 / 0.18), transparent 70%),
+      radial-gradient(45% 55% at 60% 85%, rgb(60 200 240 / 0.14), transparent 70%),
+      var(--color-ink-950);
+    background-size: 160% 160%;
+    animation: qala-drift 22s ease-in-out infinite alternate;
+  }
+  /* flowing gradient line for receipts / pipelines */
+  .qala-flow {
+    background: linear-gradient(90deg, #3cc8f0, #9b8cff, #ff7a6b, #5cf2c2, #3cc8f0);
+    background-size: 300% 100%;
+    animation: qala-flow 6s linear infinite;
+    opacity: 0.7;
+  }
+  .qala-iridescent {
+    background: linear-gradient(120deg, #9bf8d9, #3cc8f0 30%, #9b8cff 60%, #ffa99f 85%, #9bf8d9);
+    background-size: 300% 100%;
+    animation: qala-flow 10s linear infinite;
+  }
+}
+@keyframes qala-drift {
+  0% { background-position: 0% 0%; }
+  50% { background-position: 60% 40%; }
+  100% { background-position: 100% 100%; }
+}
+@keyframes qala-flow {
+  to { background-position: 300% 0; }
+}
+:focus-visible {
+  outline-color: var(--color-mint-400);
+}

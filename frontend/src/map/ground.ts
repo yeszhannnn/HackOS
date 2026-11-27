@@ -1,0 +1,60 @@
+/** Owner: 3D/VFX. Cached terrain height grid over the city, so primitives can sit on the ground without per-frame clamping. */
+import { Cartographic, sampleTerrain, type TerrainProvider } from 'cesium'
+import { CITY_BBOX } from './geo'
+
+const NX = 120
+const NY = 80
+const FALLBACK = 300 // m, Oskemen basin floor (approx.)
+
+let grid: Float32Array | null = null
+let readyResolve: () => void
+export const groundReady = new Promise<void>((r) => (readyResolve = r))
+
+export async function sampleGround(provider: TerrainProvider, level = 12) {
+  const [w, s, e, n] = CITY_BBOX
+  const pts: Cartographic[] = []
+  for (let j = 0; j < NY; j++)
+    for (let i = 0; i < NX; i++) pts.push(Cartographic.fromDegrees(w + ((e - w) * i) / (NX - 1), s + ((n - s) * j) / (NY - 1)))
+  try {
+    const res = await Promise.race([
+      sampleTerrain(provider, level, pts, true),
+      new Promise<null>((r) => setTimeout(() => r(null), 25000)),
+    ])
+    if (res) {
+      const g = new Float32Array(NX * NY)
+      for (let k = 0; k < res.length; k++) {
+        const h = res[k].height
+        g[k] = Number.isFinite(h) && h > -500 ? h : FALLBACK
+      }
+      grid = g
+    }
+  } catch (err) {
+    console.warn('[map] terrain sampling failed, using flat ground', err)
+  }
+  readyResolve()
+}
+
+/** Bilinear terrain height (m above ellipsoid as the active terrain reports it). */
+export function groundHeight(lon: number, lat: number): number {
+  if (!grid) return FALLBACK
+  const [w, s, e, n] = CITY_BBOX
+  const fx = ((lon - w) / (e - w)) * (NX - 1)
+  const fy = ((lat - s) / (n - s)) * (NY - 1)
+  if (fx < 0 || fy < 0 || fx > NX - 1 || fy > NY - 1) return grid[Math.round(NY / 2) * NX + Math.round(NX / 2)]
+  const i = Math.min(NX - 2, Math.floor(fx))
+  const j = Math.min(NY - 2, Math.floor(fy))
+  const tx = fx - i
+  const ty = fy - j
+  const a = grid[j * NX + i]
+  const b = grid[j * NX + i + 1]
+  const c = grid[(j + 1) * NX + i]
+  const d = grid[(j + 1) * NX + i + 1]
+  return a * (1 - tx) * (1 - ty) + b * tx * (1 - ty) + c * (1 - tx) * ty + d * tx * ty
+}
+
+/** Lowest height along a set of points (e.g. river level). */
+export function minGround(points: [number, number][]) {
+  let m = Infinity
+  for (const p of points) m = Math.min(m, groundHeight(p[0], p[1]))
+  return Number.isFinite(m) ? m : FALLBACK
+}

@@ -151,6 +151,58 @@ CREATE TABLE IF NOT EXISTS core.news (
     sentiment  real             -- -1..1
 );
 
+-- ───────────── DATA additions (additive)
+-- 5-day hourly weather forecast incl. 850 hPa (Open-Meteo), replaced on every fetch
+CREATE TABLE IF NOT EXISTS core.weather_forecast (
+    ts           timestamptz PRIMARY KEY,
+    temp_2m      real,
+    temp_850     real,
+    wind_speed   real,
+    wind_dir     real,
+    pressure     real,
+    humidity     real,
+    precip       real,
+    inversion    boolean,
+    source_id    text,
+    fetched_at   timestamptz,
+    blh          real,      -- boundary layer height, m
+    model        text
+);
+-- extra provenance columns on the weather history (boundary-layer height, which NWP model)
+ALTER TABLE core.weather_hourly ADD COLUMN IF NOT EXISTS blh real;      -- boundary layer height, m (ERA5/GFS)
+ALTER TABLE core.weather_hourly ADD COLUMN IF NOT EXISTS model text;    -- 'era5' | 'gfs'
+
+-- 5-day hourly CAMS air-quality forecast for Oskemen
+CREATE TABLE IF NOT EXISTS core.air_forecast (
+    ts         timestamptz PRIMARY KEY,
+    pm25 real, pm10 real, so2 real, no2 real, co real, o3 real,
+    source_id  text,
+    fetched_at timestamptz
+);
+
+-- building footprints (Microsoft GlobalMLBuildingFootprints), heights estimated (h_est)
+CREATE TABLE IF NOT EXISTS core.buildings (
+    id        integer PRIMARY KEY,
+    area_m2   real NOT NULL,
+    h         real,              -- estimated height, m (see app/etl/buildings.py)
+    h_est     boolean DEFAULT true,
+    geom      geometry(Polygon, 4326),
+    centroid  geometry(Point, 4326)
+);
+CREATE INDEX IF NOT EXISTS buildings_geom_gix ON core.buildings USING gist (geom);
+CREATE INDEX IF NOT EXISTS buildings_centroid_gix ON core.buildings USING gist (centroid);
+
+-- НМУ (неблагоприятные метеоусловия) announcements / high-pollution episodes
+CREATE TABLE IF NOT EXISTS core.nmu_events (
+    date       date NOT NULL,
+    city       text NOT NULL DEFAULT 'oskemen',
+    source_url text NOT NULL,
+    title      text,
+    kind       text DEFAULT 'nmu',     -- nmu | high_pollution | exceedance
+    value      double precision,       -- e.g. exceedance count when parsed from a bulletin
+    PRIMARY KEY (date, city, source_url)
+);
+
 -- ───────────── least-privilege role for the AI agent's SQL tool
 DO $$
 BEGIN
