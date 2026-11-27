@@ -1,20 +1,38 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUp, Mic, Square } from 'lucide-react'
-import { PromptInput, PromptInputActions, PromptInputTextarea } from '@/components/prompt-kit/prompt-input'
-import VoicePill from '@/components/reactbits/VoicePill'
+import { useApp } from '@/store/app'
+import { IconBtn } from '@/ui/primitives'
+import { STROKE } from '@/ui/tokens'
 import { cn } from '@/lib/utils'
 import { speechRecognitionSupported, startDictation } from './speech'
 
 const MAX = 2000
+const MAX_H = 168
+
+const COPY = {
+  ru: { ph: 'Спросите о городе…', listening: 'Слушаю, говорите…', voice: 'Сказать голосом', stopVoice: 'Остановить запись', send: 'Отправить', stop: 'Остановить ответ', label: 'Вопрос для Qala AI' },
+  kk: { ph: 'Қала туралы сұраңыз…', listening: 'Тыңдап тұрмын, айтыңыз…', voice: 'Дауыспен айту', stopVoice: 'Жазуды тоқтату', send: 'Жіберу', stop: 'Жауапты тоқтату', label: 'Qala AI-ға сұрақ' },
+}
 
 /** Input: Enter to send, Shift+Enter newline, stop while streaming, ru-RU voice dictation. */
 export default function Composer({ busy, onSend, onStop }: { busy: boolean; onSend: (t: string) => void; onStop: () => void }) {
   const [value, setValue] = useState('')
   const [listening, setListening] = useState(false)
   const stopRef = useRef<(() => void) | null>(null)
+  const ta = useRef<HTMLTextAreaElement>(null)
   const canVoice = speechRecognitionSupported()
+  const lang = useApp((s) => s.lang)
+  const c = COPY[lang] ?? COPY.ru
 
   useEffect(() => () => stopRef.current?.(), [])
+
+  // auto-grow up to MAX_H
+  useLayoutEffect(() => {
+    const el = ta.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, MAX_H)}px`
+  }, [value])
 
   const submit = () => {
     const t = value.trim()
@@ -50,62 +68,70 @@ export default function Composer({ busy, onSend, onStop }: { busy: boolean; onSe
     setListening(false)
   }
 
+  const hasText = !!value.trim()
+
   return (
-    <PromptInput
-      value={value}
-      onValueChange={(v) => setValue(v.slice(0, MAX))}
-      isLoading={busy}
-      onSubmit={submit}
-      className="rounded-[20px] border border-white/10 bg-ink-900/70 p-1.5 shadow-[0_8px_30px_-12px_rgb(0_0_0/0.7)] focus-within:border-iris-400/40"
+    <div
+      onClick={() => ta.current?.focus()}
+      className="flex cursor-text items-end gap-1 rounded-xl border border-line bg-card p-1.5 shadow-1 transition-[border-color,box-shadow] duration-[180ms] ease-out focus-within:border-green-line focus-within:shadow-[var(--focus-ring)]"
     >
-      <PromptInputTextarea
-        placeholder={listening ? 'Слушаю… говорите' : 'Спросите о городе или опишите ситуацию…'}
-        className="min-h-[44px] bg-transparent px-2.5 py-2 text-[16px] text-ink-50 placeholder:text-ink-400"
-        aria-label="Вопрос для Qala AI"
-      />
-      <PromptInputActions className="flex items-center justify-between gap-2 px-1 pb-0.5">
-        <div className="flex items-center gap-2">
-          {canVoice &&
-            (listening ? (
-              <VoicePill
-                mode="toggle"
-                reactive="mic"
-                accentColor="#9b8cff"
-                iconColor="#e3edf0"
-                background="rgb(155 140 255 / 0.16)"
-                size={40}
-                ariaLabel="Остановить запись"
-                onStop={stopVoice}
-              />
-            ) : (
-              <button
-                type="button"
-                onClick={startVoice}
-                disabled={busy}
-                className="inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 text-[13px] text-ink-200 transition-colors hover:bg-white/[0.08] disabled:opacity-40"
-                aria-label="Сказать голосом"
-              >
-                <Mic className="h-4 w-4" />
-                Голосом
-              </button>
-            ))}
-          {value.length > MAX * 0.8 && <span className="text-[12px] text-ink-400 tabular">{value.length}/{MAX}</span>}
-        </div>
-        <button
-          type="button"
-          onClick={busy ? onStop : submit}
-          disabled={!busy && !value.trim()}
-          aria-label={busy ? 'Остановить ответ' : 'Отправить'}
+      {canVoice && (
+        <IconBtn
+          icon={Mic}
+          label={listening ? c.stopVoice : c.voice}
+          active={listening}
+          aria-pressed={listening}
+          disabled={busy && !listening}
+          onClick={(e) => {
+            e.stopPropagation()
+            if (listening) stopVoice()
+            else startVoice()
+          }}
+          className={cn('disabled:opacity-40', listening && 'animate-skeleton')}
+        />
+      )}
+      <div className="min-w-0 flex-1">
+        <textarea
+          ref={ta}
+          rows={1}
+          value={value}
+          onChange={(e) => setValue(e.target.value.slice(0, MAX))}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              submit()
+            }
+          }}
+          placeholder={listening ? c.listening : c.ph}
+          aria-label={c.label}
           className={cn(
-            'inline-flex h-11 w-11 items-center justify-center rounded-full transition-all',
-            busy
-              ? 'bg-white/10 text-ink-50 hover:bg-white/15'
-              : 'bg-ai-gradient text-ink-950 shadow-glow-iris disabled:bg-none disabled:bg-white/8 disabled:text-ink-400 disabled:shadow-none',
+            'scroll-thin block max-h-[168px] min-h-11 w-full resize-none bg-transparent py-2.5 text-body text-ink outline-none placeholder:text-ink-45 focus-visible:shadow-none',
+            canVoice ? 'px-1' : 'px-3',
           )}
-        >
-          {busy ? <Square className="h-4 w-4 fill-current" /> : <ArrowUp className="h-5 w-5" strokeWidth={2.4} />}
-        </button>
-      </PromptInputActions>
-    </PromptInput>
+        />
+        {value.length > MAX * 0.8 && (
+          <div className="tabular px-1 pb-1 text-caption text-ink-45">
+            {value.length}/{MAX}
+          </div>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation()
+          if (busy) onStop()
+          else submit()
+        }}
+        disabled={!busy && !hasText}
+        aria-label={busy ? c.stop : c.send}
+        title={busy ? c.stop : c.send}
+        className={cn(
+          'pressable inline-flex size-11 shrink-0 items-center justify-center rounded-full',
+          busy ? 'bg-ink text-card hover:bg-ink-70' : hasText ? 'bg-green text-card hover:bg-green-hover active:bg-green-press' : 'bg-line text-ink-45',
+        )}
+      >
+        {busy ? <Square className="size-4 fill-current" strokeWidth={STROKE} aria-hidden /> : <ArrowUp className="size-5" strokeWidth={2} aria-hidden />}
+      </button>
+    </div>
   )
 }

@@ -1,4 +1,4 @@
-/** Dev-only harness (not part of the build): renders the agent panel alone over a dark backdrop
+/** Dev-only harness (not part of the build): renders the agent panel alone on paper
  *  and logs scene actions dispatched to the map. Open /src/agent/dev/index.html on the vite dev server. */
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -16,7 +16,7 @@ function SceneLog() {
     useApp.getState().consumeScene(q.id)
   }, [queue])
   return (
-    <pre id="scene-log" className="absolute right-4 top-4 w-[460px] whitespace-pre-wrap rounded-xl bg-black/50 p-3 text-[11px] text-cyan-300">
+    <pre id="scene-log" className="card absolute right-4 top-4 w-[460px] whitespace-pre-wrap p-3 text-caption text-ink-70">
       {'scene bus:\n' + log.join('\n')}
     </pre>
   )
@@ -24,8 +24,8 @@ function SceneLog() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <div className="relative h-full w-full overflow-hidden" style={{ background: 'radial-gradient(circle at 70% 40%, #12303a, #03070a 70%)' }}>
-      <aside className="glass absolute left-4 top-4 bottom-4 w-[400px] overflow-hidden">
+    <div className="relative h-full w-full overflow-hidden bg-paper">
+      <aside className="surface absolute left-4 top-4 bottom-4 w-[400px] overflow-hidden">
         <AgentPanel />
       </aside>
       <SceneLog />

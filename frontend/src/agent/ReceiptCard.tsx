@@ -1,219 +1,170 @@
 import { useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
-import { ChevronDown, Database, Lightbulb, ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react'
-import { fmtKzt, fmtNum } from '@/ui/format'
+import { ChevronDown, Database, Lightbulb, ShieldCheck, TrendingUp, CircleAlert, type LucideIcon } from 'lucide-react'
+import { fmtKzt, fmtNum, plural } from '@/ui/format'
+import { STROKE } from '@/ui/tokens'
 import type { DIReceipt } from '@/types/contracts'
 import { cn } from '@/lib/utils'
 
-const STEPS = [
-  { key: 'data', title: 'Данные', color: '#3cc8f0', icon: Database },
-  { key: 'pattern', title: 'Закономерность', color: '#9b8cff', icon: Sparkles },
-  { key: 'problem', title: 'Проблема и причины', color: '#ff7a6b', icon: TriangleAlert },
-  { key: 'solutions', title: 'Решения', color: '#5cf2c2', icon: Lightbulb },
-  { key: 'confidence', title: 'Уверенность', color: '#e3edf0', icon: ShieldCheck },
-] as const
+type Key = 'data' | 'pattern' | 'problem' | 'solutions' | 'confidence'
+const STEP: Record<Key, { title: string; icon: LucideIcon }> = {
+  data: { title: 'Данные', icon: Database },
+  pattern: { title: 'Закономерность', icon: TrendingUp },
+  problem: { title: 'Проблема', icon: CircleAlert },
+  solutions: { title: 'Решения', icon: Lightbulb },
+  confidence: { title: 'Уверенность', icon: ShieldCheck },
+}
 
-function ConfidenceRing({ value, size = 38 }: { value: number; size?: number }) {
-  const r = size / 2 - 3.5
-  const c = 2 * Math.PI * r
-  const v = Math.max(0, Math.min(1, value))
-  const color = v >= 0.75 ? '#5cf2c2' : v >= 0.5 ? '#ffc24b' : '#ff7a6b'
+const share01 = (s: number) => Math.max(0, Math.min(1, s > 1 ? s / 100 : s))
+
+/** Neutral meter: line track + fill. Severity and confidence are shown by fill, never by a new hue. */
+export function Meter({ value, className, fill = 'bg-green' }: { value: number; className?: string; fill?: string }) {
   return (
-    <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} stroke="rgb(255 255 255 / .1)" strokeWidth={3.5} fill="none" />
-        <motion.circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          stroke={color}
-          strokeWidth={3.5}
-          fill="none"
-          strokeLinecap="round"
-          strokeDasharray={c}
-          initial={{ strokeDashoffset: c }}
-          animate={{ strokeDashoffset: c * (1 - v) }}
-          transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
-        />
-      </svg>
-      <span className="absolute text-[11px] font-semibold tabular" style={{ color }}>
-        {Math.round(v * 100)}%
-      </span>
+    <span className={cn('block h-1.5 overflow-hidden rounded-full bg-line', className)}>
+      <span className={cn('block h-full rounded-full', fill)} style={{ width: `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%` }} />
     </span>
   )
 }
 
-/** DI receipt: Данные → Закономерность → Проблема/причины → Решения → Уверенность, as a linked vertical chain. */
+/** DI receipt: Данные → Закономерность → Проблема → Решения → Уверенность.
+ *  Collapsed: one line per step. Expanded: full details under each step. */
 export default function ReceiptCard({ receipt }: { receipt: DIReceipt }) {
-  const [open, setOpen] = useState(true)
-  const rows: { key: string; body: React.ReactNode }[] = []
-  if (receipt.data?.length)
+  const [open, setOpen] = useState(false)
+  const rows: { key: Key; summary: React.ReactNode; detail: React.ReactNode }[] = []
+
+  if (receipt.data?.length) {
+    const n = receipt.data.length
+    const total = receipt.data.reduce((a, s) => a + (s.rows ?? 0), 0)
     rows.push({
       key: 'data',
-      body: (
-        <div className="flex flex-wrap gap-1">
-          {receipt.data.slice(0, 5).map((s) => (
-            <a
-              key={s.id}
-              href={s.url || undefined}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded-full border border-cyan-400/25 bg-cyan-400/10 px-2 py-0.5 text-[12px] text-cyan-300 hover:bg-cyan-400/20"
-              title={[s.period, s.rows ? `${fmtNum(s.rows)} строк` : ''].filter(Boolean).join(' · ')}
-            >
-              {s.name}
-              {s.rows ? <span className="text-cyan-300/60"> · {fmtNum(s.rows)}</span> : null}
-            </a>
-          ))}
-        </div>
-      ),
-    })
-  if (receipt.pattern?.text)
-    rows.push({
-      key: 'pattern',
-      body: (
-        <p>
-          {receipt.pattern.text}
-          {receipt.pattern.stat && (
-            <span className="ml-1.5 rounded bg-iris-400/15 px-1.5 py-0.5 font-mono text-[11px] text-iris-300">{receipt.pattern.stat}</span>
-          )}
-        </p>
-      ),
-    })
-  if (receipt.problem?.text)
-    rows.push({
-      key: 'problem',
-      body: (
-        <div className="space-y-1.5">
-          <p>{receipt.problem.text}</p>
-          {receipt.problem.causes?.filter((c) => c.share > 0).slice(0, 4).map((c) => (
-            <div key={c.name} className="flex items-center gap-2 text-[12px]">
-              <span className="w-[42%] truncate text-ink-200" title={c.name}>
-                {c.name}
-              </span>
-              <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/8">
-                <motion.span
-                  className="block h-full rounded-full bg-coral-400"
-                  initial={{ width: 0 }}
-                  animate={{ width: `${Math.round(Math.max(0, Math.min(1, c.share > 1 ? c.share / 100 : c.share)) * 100)}%` }}
-                  transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
-                />
-              </span>
-              <span className="w-9 text-right tabular text-coral-300">{Math.round(c.share > 1 ? c.share : c.share * 100)}%</span>
-            </div>
-          ))}
-        </div>
-      ),
-    })
-  if (receipt.solutions?.length)
-    rows.push({
-      key: 'solutions',
-      body: (
-        <ul className="space-y-1">
-          {receipt.solutions.slice(0, 3).map((s) => (
-            <li key={s.title} className="flex items-start gap-2">
-              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-mint-400" />
-              <span className="flex-1">
-                {s.title}
-                {(s.effect || s.cost_kzt) && (
-                  <span className="block text-[12px] text-ink-300">
-                    {[s.effect, s.cost_kzt ? fmtKzt(s.cost_kzt) : ''].filter(Boolean).join(' · ')}
-                  </span>
-                )}
-              </span>
+      summary: `${n} ${plural(n, 'источник', 'источника', 'источников')}${total ? ` · ${fmtNum(total)} строк` : ''}`,
+      detail: (
+        <ul className="flex flex-col gap-1">
+          {receipt.data.map((s) => (
+            <li key={s.id} className="text-caption text-ink-70">
+              {s.url ? (
+                <a href={s.url} target="_blank" rel="noreferrer" className="text-ink underline decoration-line-strong underline-offset-2 hover:decoration-green">
+                  {s.name}
+                </a>
+              ) : (
+                <span className="text-ink">{s.name}</span>
+              )}
+              {[s.period, s.rows ? `${fmtNum(s.rows)} строк` : ''].filter(Boolean).map((x) => (
+                <span key={x} className="text-ink-45"> · {x}</span>
+              ))}
             </li>
           ))}
         </ul>
       ),
     })
-  if (receipt.confidence)
+  }
+  if (receipt.pattern?.text)
+    rows.push({
+      key: 'pattern',
+      summary: receipt.pattern.stat || receipt.pattern.text,
+      detail: (
+        <p className="text-caption text-ink-70">
+          {receipt.pattern.text}
+          {receipt.pattern.stat && <span className="ml-1.5 inline-block rounded-full bg-paper px-2 text-ink">{receipt.pattern.stat}</span>}
+        </p>
+      ),
+    })
+  if (receipt.problem?.text) {
+    const causes = receipt.problem.causes?.filter((c) => c.share > 0).slice(0, 4) ?? []
+    const top = causes[0]
+    rows.push({
+      key: 'problem',
+      summary: top ? `главная причина: ${top.name.toLowerCase()}, ${Math.round(share01(top.share) * 100)}%` : receipt.problem.text,
+      detail: (
+        <div className="flex flex-col gap-2">
+          <p className="text-caption text-ink-70">{receipt.problem.text}</p>
+          {causes.map((c) => (
+            <div key={c.name} className="grid grid-cols-[1fr_72px_36px] items-center gap-2 text-caption">
+              <span className="text-ink-70">{c.name}</span>
+              <Meter value={share01(c.share)} fill="bg-ink" />
+              <span className="tabular text-right font-semibold text-ink">{Math.round(share01(c.share) * 100)}%</span>
+            </div>
+          ))}
+        </div>
+      ),
+    })
+  }
+  if (receipt.solutions?.length) {
+    const first = receipt.solutions[0]
+    rows.push({
+      key: 'solutions',
+      summary: first.title + (receipt.solutions.length > 1 ? ` и ещё ${receipt.solutions.length - 1}` : ''),
+      detail: (
+        <ul className="flex flex-col gap-2">
+          {receipt.solutions.slice(0, 3).map((s) => (
+            <li key={s.title} className="text-caption">
+              <div className="text-ink">{s.title}</div>
+              {(s.effect || s.cost_kzt) && (
+                <div className="flex flex-wrap gap-x-2">
+                  {s.effect && <span className="text-green">{s.effect}</span>}
+                  {s.cost_kzt ? <span className="font-semibold text-ink">{fmtKzt(s.cost_kzt)}</span> : null}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      ),
+    })
+  }
+  const conf = receipt.confidence
+  if (conf)
     rows.push({
       key: 'confidence',
-      body: (
-        <div className="flex items-center gap-3">
-          <ConfidenceRing value={receipt.confidence.value} />
-          <div className="min-w-0">
-            <p className="text-[13px] text-ink-100">{receipt.confidence.method}</p>
-            {!!receipt.confidence.limitations?.length && (
-              <p className="text-[12px] text-ink-300">{receipt.confidence.limitations.slice(0, 2).join(' · ')}</p>
-            )}
-          </div>
+      summary: conf.method,
+      detail: (
+        <div className="flex flex-col gap-1 text-caption text-ink-70">
+          <p>{conf.method}</p>
+          {!!conf.limitations?.length && (
+            <ul className="flex flex-col gap-0.5 text-ink-45">
+              {conf.limitations.slice(0, 3).map((l) => (
+                <li key={l}>· {l}</li>
+              ))}
+            </ul>
+          )}
         </div>
       ),
     })
   if (!rows.length) return null
 
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-      className="overflow-hidden rounded-[18px] border border-white/8 bg-gradient-to-b from-white/[0.05] to-white/[0.015]"
-    >
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex min-h-11 w-full items-center gap-2 px-3.5 text-left"
-        aria-expanded={open}
-      >
-        <span className="text-ai-gradient font-display text-[12px] tracking-wide">DI-ЧЕК</span>
-        <span className="text-[13px] text-ink-300">как я пришёл к выводу</span>
-        <div className="ml-auto flex items-center gap-1">
-          {STEPS.map((s) => (
-            <span
-              key={s.key}
-              className="h-1.5 w-1.5 rounded-full"
-              style={{ background: rows.some((r) => r.key === s.key) ? s.color : 'rgb(255 255 255 / .12)' }}
-            />
-          ))}
-          <ChevronDown className={cn('ml-1 h-4 w-4 text-ink-300 transition-transform', open && 'rotate-180')} />
-        </div>
-      </button>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.ol
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className="relative px-3.5 pb-3"
-          >
-            {rows.map((r, i) => {
-              const s = STEPS.find((x) => x.key === r.key)!
-              const Icon = s.icon
-              const next = rows[i + 1] && STEPS.find((x) => x.key === rows[i + 1].key)
-              return (
-                <motion.li
-                  key={r.key}
-                  initial={{ opacity: 0, x: -6 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.08 * i, duration: 0.4 }}
-                  className="relative flex gap-3 pb-3 last:pb-0"
-                >
-                  {next && (
-                    <span
-                      className="absolute left-[13px] top-7 bottom-0 w-px"
-                      style={{ background: `linear-gradient(${s.color}, ${next.color})`, opacity: 0.5 }}
-                    />
-                  )}
-                  <span
-                    className="relative z-10 flex h-[27px] w-[27px] shrink-0 items-center justify-center rounded-full"
-                    style={{ background: `${s.color}1f`, boxShadow: `0 0 0 1px ${s.color}55` }}
-                  >
-                    <Icon className="h-3.5 w-3.5" style={{ color: s.color }} />
-                  </span>
-                  <div className="min-w-0 flex-1 pt-0.5 text-[14px] leading-snug text-ink-100">
-                    <div className="mb-0.5 text-[11px] font-semibold uppercase tracking-wider" style={{ color: s.color }}>
-                      {s.title}
-                    </div>
-                    {r.body}
-                  </div>
-                </motion.li>
-              )
-            })}
-          </motion.ol>
+    <section className="rounded-lg border border-line bg-card">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="pressable flex min-h-12 w-full items-center gap-2 rounded-lg px-4 text-left hover:bg-paper">
+        <span className="flex-1 text-label text-ink">Как получен вывод</span>
+        {conf && (
+          <span className="flex items-center gap-2 text-caption text-ink-70">
+            <Meter value={conf.value} className="w-12" />
+            <span className="tabular font-semibold text-ink">{Math.round(conf.value * 100)}%</span>
+          </span>
         )}
-      </AnimatePresence>
-    </motion.section>
+        <ChevronDown className={cn('size-4 text-ink-45 transition-transform duration-[180ms] ease-out', open && 'rotate-180')} strokeWidth={STROKE} aria-hidden />
+      </button>
+      <ol className="flex flex-col px-4 pb-3">
+        {rows.map((r, i) => {
+          const s = STEP[r.key]
+          const Icon = s.icon
+          const green = r.key === 'solutions'
+          const last = i === rows.length - 1
+          return (
+            <li key={r.key} className="relative flex gap-3 pb-2.5 last:pb-0">
+              {!last && <span aria-hidden className="absolute left-[11px] top-7 bottom-0.5 w-px bg-line" />}
+              <span className={cn('relative mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full', green ? 'bg-green-tint text-green' : 'bg-paper text-ink-70')}>
+                <Icon className="size-3.5" strokeWidth={STROKE} aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex min-h-7 items-baseline gap-2">
+                  <span className="shrink-0 text-label text-ink">{s.title}</span>
+                  {!open && <span className="min-w-0 truncate text-caption text-ink-45">{r.summary}</span>}
+                </div>
+                {open && <div className="pb-1">{r.detail}</div>}
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+    </section>
   )
 }

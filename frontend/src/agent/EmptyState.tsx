@@ -1,61 +1,43 @@
 import { motion } from 'motion/react'
-import BlurText from '@/components/reactbits/BlurText'
-import TextType from '@/components/reactbits/TextType'
-import { TONE } from '@/ui/tokens'
-import Orb from './Orb'
+import { useApp } from '@/store/app'
+import { fadeUp } from '@/ui/primitives'
+import { STROKE } from '@/ui/tokens'
 import { SHOWCASE } from './showcase'
 
+const COPY = {
+  ru: { hi: 'Здравствуйте! Я Qala AI', lead: 'Опишите ситуацию в городе. Я покажу её на карте и посчитаю последствия.', try: 'Попробуйте спросить' },
+  kk: { hi: 'Сәлеметсіз бе! Мен Qala AI', lead: 'Қаладағы жағдайды сипаттаңыз. Мен оны картада көрсетіп, салдарын есептеймін.', try: 'Сұрап көріңіз' },
+}
+
+/** Showcase prompts that have a recorded demo stream on the backend (order = what we want first). */
+const PICKS = [2, 0, 1, 3, 6].map((i) => SHOWCASE[i]).filter(Boolean)
+
 export default function EmptyState({ onPick }: { onPick: (p: string) => void }) {
+  const lang = useApp((s) => s.lang)
+  const c = COPY[lang] ?? COPY.ru
   return (
-    <div className="flex flex-col gap-5 px-1 pt-4">
-      <div className="flex flex-col items-start gap-3">
-        <Orb size={56} />
-        <BlurText
-          text="Сәлем! Я Qala AI"
-          animateBy="words"
-          direction="bottom"
-          delay={90}
-          className="font-display text-[22px] leading-tight text-ink-50"
-        />
-        <TextType
-          as="p"
-          className="min-h-[48px] text-[16px] leading-snug text-ink-200"
-          text={[
-            'Опишите любую ситуацию — я покажу её на карте и посчитаю последствия.',
-            'Все цифры — только из данных и моделей, с чеком источников.',
-            'Можно спросить голосом.',
-          ]}
-          typingSpeed={22}
-          pauseDuration={2600}
-          deletingSpeed={12}
-          loop
-          showCursor
-          cursorCharacter="▍"
-          cursorColor="#9b8cff"
-        />
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        {SHOWCASE.slice(0, 6).map((s, i) => {
+    <div className="flex flex-col gap-6 pt-1">
+      <motion.div variants={fadeUp} initial="hidden" animate="show" custom={0} className="flex flex-col gap-2">
+        <h2 className="text-h1 text-ink">{c.hi}</h2>
+        <p className="text-body text-ink-70">{c.lead}</p>
+      </motion.div>
+      <div className="flex flex-col gap-2">
+        <div className="text-label text-ink-45">{c.try}</div>
+        {PICKS.map((s, i) => {
           const Icon = s.icon
-          const c = TONE[s.tone]
           return (
-            <motion.button
-              key={s.prompt}
-              type="button"
-              onClick={() => onPick(s.prompt)}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.25 + i * 0.06, duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-              whileHover={{ y: -2 }}
-              whileTap={{ scale: 0.97 }}
-              className="group flex min-h-[76px] flex-col items-start justify-between gap-2 rounded-[16px] border border-white/8 bg-white/[0.035] p-3 text-left transition-colors hover:border-white/20 hover:bg-white/[0.06]"
-              title={s.prompt}
-            >
-              <span className="flex h-8 w-8 items-center justify-center rounded-[10px]" style={{ background: `${c}1f`, color: c }}>
-                <Icon className="h-[18px] w-[18px]" />
-              </span>
-              <span className="text-[15px] leading-tight text-ink-50">{s.short}</span>
-            </motion.button>
+            <motion.div key={s.prompt} variants={fadeUp} initial="hidden" animate="show" custom={i + 1}>
+              <button
+                type="button"
+                onClick={() => onPick(s.prompt)}
+                className="pressable flex min-h-14 w-full items-center gap-3 rounded-md border border-line bg-card px-3 py-2.5 text-left hover:border-green-line hover:bg-green-tint"
+              >
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-green-tint text-green">
+                  <Icon className="size-[18px]" strokeWidth={STROKE} aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1 text-body text-ink">{s.prompt}</span>
+              </button>
+            </motion.div>
           )
         })}
       </div>

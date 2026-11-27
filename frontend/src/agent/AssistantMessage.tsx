@@ -1,30 +1,51 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
-import { Map as MapIcon, RotateCcw, Square, Volume2, WifiOff } from 'lucide-react'
+import { ArrowUpRight, Map as MapIcon, RotateCcw, Square, Volume2, WifiOff } from 'lucide-react'
 import Chart from '@/ui/charts/Chart'
 import { dispatchScene } from '@/store/app'
-import ShinyText from '@/components/reactbits/ShinyText'
+import { Btn, fadeUp } from '@/ui/primitives'
+import { STROKE } from '@/ui/tokens'
+import { fmtNum } from '@/ui/format'
+import { cn } from '@/lib/utils'
 import Timeline from './Timeline'
 import MetricTiles from './MetricTiles'
 import ReceiptCard from './ReceiptCard'
 import { speak, speechSynthesisSupported } from './speech'
 import type { UIMessage } from './types'
+import type { ChartSpec } from '@/types/contracts'
 
-function ActionButton({ onClick, icon: Icon, children, tone = 'default' }: { onClick: () => void; icon: React.ElementType; children: React.ReactNode; tone?: 'default' | 'ai' }) {
+function ChartCard({ spec }: { spec: ChartSpec }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={
-        'inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors ' +
-        (tone === 'ai'
-          ? 'border-iris-400/30 bg-iris-400/10 text-iris-300 hover:bg-iris-400/20'
-          : 'border-white/10 bg-white/[0.04] text-ink-200 hover:bg-white/[0.08]')
-      }
-    >
-      <Icon className="h-4 w-4" />
-      {children}
-    </button>
+    <motion.div variants={fadeUp} initial="hidden" animate="show" className="rounded-lg border border-line bg-card px-3 pt-3 pb-2">
+      <Chart spec={spec} height={180} compact />
+    </motion.div>
+  )
+}
+
+/** Paper pills for the sources behind an answer. */
+function SourcePills({ m }: { m: UIMessage }) {
+  const src = m.receipt?.data ?? []
+  if (!src.length) return null
+  const shown = src.slice(0, 3)
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="mr-0.5 text-caption text-ink-45">Источники</span>
+      {shown.map((s) => {
+        const title = [s.period, s.rows ? `${fmtNum(s.rows)} строк` : ''].filter(Boolean).join(' · ')
+        const cls = 'inline-flex max-w-full items-center gap-1 rounded-full bg-paper px-2.5 py-1 text-caption text-ink-70'
+        return s.url ? (
+          <a key={s.id} href={s.url} target="_blank" rel="noreferrer" title={title} className={`${cls} pressable hover:bg-green-tint hover:text-green-ink`}>
+            <span className="truncate">{s.name}</span>
+            <ArrowUpRight className="size-3.5 shrink-0" strokeWidth={STROKE} aria-hidden />
+          </a>
+        ) : (
+          <span key={s.id} title={title} className={cls}>
+            <span className="truncate">{s.name}</span>
+          </span>
+        )
+      })}
+      {src.length > shown.length && <span className="text-caption text-ink-45">+{src.length - shown.length}</span>}
+    </div>
   )
 }
 
@@ -42,62 +63,59 @@ export default function AssistantMessage({
   const [speaking, setSpeaking] = useState(false)
   useEffect(() => () => void (speaking && window.speechSynthesis?.cancel()), [speaking])
   const streaming = m.status === 'streaming'
-  const waiting = streaming && !m.text && !m.charts.length && !m.metrics.length
 
   if (m.status === 'error' && !m.text && !m.charts.length) {
     return (
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="rounded-[18px] border border-coral-400/25 bg-coral-400/[0.07] p-3.5"
-      >
-        <div className="flex items-start gap-2.5">
-          <WifiOff className="mt-0.5 h-5 w-5 shrink-0 text-coral-300" />
-          <p className="text-[15px] leading-snug text-ink-100">{m.error}</p>
+      <motion.div variants={fadeUp} initial="hidden" animate="show" className="flex flex-col gap-3 rounded-lg border border-line bg-card p-4">
+        <div className="flex items-start gap-3">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-paper text-ink">
+            <WifiOff className="size-[18px]" strokeWidth={STROKE} aria-hidden />
+          </span>
+          <p className="text-body text-ink">{m.error}</p>
         </div>
-        <div className="mt-3">
-          <ActionButton onClick={onRetry} icon={RotateCcw}>
+        <div>
+          <Btn size="sm" icon={RotateCcw} onClick={onRetry}>
             Попробовать ещё раз
-          </ActionButton>
+          </Btn>
         </div>
       </motion.div>
     )
   }
 
+  const charts = m.charts.slice(0, 4)
+
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-3">
       <Timeline m={m} />
-      {waiting && m.steps.length === 0 && <ShinyText text="Думаю…" color="#7f9ba6" shineColor="#c6bcff" className="text-[15px]" />}
       <MetricTiles items={m.metrics} />
-      {m.charts.slice(0, 4).map((spec, i) => (
-        <motion.div
-          key={`${spec.title}-${i}`}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-          className="overflow-hidden rounded-[16px] border border-white/8 bg-white/[0.03] p-2"
-        >
-          <Chart spec={spec} height={170} compact />
-        </motion.div>
+      {charts.slice(0, 1).map((spec, i) => (
+        <ChartCard key={`${spec.title}-${i}`} spec={spec} />
       ))}
       {m.text && (
-        <p className="whitespace-pre-wrap text-[16px] leading-relaxed text-ink-50">
+        <p className="whitespace-pre-wrap text-body text-ink">
           {m.text}
-          {streaming && <span className="ml-0.5 inline-block h-4 w-[3px] translate-y-0.5 animate-pulse rounded-full bg-iris-400" />}
+          {streaming && <span aria-hidden className="ml-1 inline-block size-2 animate-skeleton rounded-full bg-green align-middle" />}
         </p>
       )}
-      {m.error && <p className="text-[13px] text-coral-300">{m.error}</p>}
+      {charts.slice(1).map((spec, i) => (
+        <ChartCard key={`${spec.title}-${i + 1}`} spec={spec} />
+      ))}
+      {m.error && <p className="text-caption text-ink-70">{m.error}</p>}
+      {!streaming && <SourcePills m={m} />}
       {m.receipt && <ReceiptCard receipt={m.receipt} />}
       {!streaming && (m.scenes.length > 0 || m.text) && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {m.scenes.length > 0 && (
-            <ActionButton icon={MapIcon} tone="ai" onClick={() => dispatchScene([{ type: 'clearScenario' }, ...m.scenes])}>
+            <Btn size="sm" icon={MapIcon} onClick={() => dispatchScene([{ type: 'clearScenario' }, ...m.scenes])}>
               Показать на карте ещё раз
-            </ActionButton>
+            </Btn>
           )}
           {m.text && speechSynthesisSupported() && (
-            <ActionButton
-              icon={speaking ? Square : Volume2}
+            <button
+              type="button"
+              aria-label={speaking ? 'Остановить озвучку' : 'Озвучить'}
+              title={speaking ? 'Остановить озвучку' : 'Озвучить'}
+              aria-pressed={speaking}
               onClick={() => {
                 if (speaking) {
                   window.speechSynthesis.cancel()
@@ -107,27 +125,29 @@ export default function AssistantMessage({
                   speak(m.text, 'ru-RU', () => setSpeaking(false))
                 }
               }}
+              className={cn(
+                'pressable inline-flex size-10 shrink-0 items-center justify-center rounded-full border',
+                speaking ? 'border-ink bg-ink text-card' : 'border-line-strong bg-card text-ink hover:border-ink-45',
+              )}
             >
-              {speaking ? 'Стоп' : 'Озвучить'}
-            </ActionButton>
+              {speaking ? <Square className="size-4 fill-current" strokeWidth={STROKE} aria-hidden /> : <Volume2 className="size-[18px]" strokeWidth={STROKE} aria-hidden />}
+            </button>
           )}
         </div>
       )}
       {isLast && !streaming && m.suggestions.length > 0 && (
-        <div className="flex flex-col gap-1.5 pt-1">
+        <div className="flex flex-col items-start gap-2 pt-1">
+          <span className="text-caption text-ink-45">Можно спросить дальше</span>
           {m.suggestions.map((s, i) => (
-            <motion.button
-              key={s}
-              type="button"
-              initial={{ opacity: 0, x: -6 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.15 + i * 0.07 }}
-              onClick={() => onSuggestion(s)}
-              className="group flex min-h-11 items-center gap-2 rounded-[14px] border border-white/8 bg-white/[0.03] px-3 text-left text-[14px] text-ink-100 transition-colors hover:border-iris-400/40 hover:bg-iris-400/10"
-            >
-              <span className="text-ai-gradient text-[16px]">↳</span>
-              {s}
-            </motion.button>
+            <motion.div key={s} variants={fadeUp} initial="hidden" animate="show" custom={i} className="max-w-full">
+              <button
+                type="button"
+                onClick={() => onSuggestion(s)}
+                className="pressable min-h-10 max-w-full rounded-lg border border-line bg-card px-4 py-2 text-left text-label font-medium text-ink hover:border-green-line hover:bg-green-tint hover:text-green-ink"
+              >
+                {s}
+              </button>
+            </motion.div>
           ))}
         </div>
       )}

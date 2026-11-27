@@ -1,44 +1,42 @@
 import { motion } from 'motion/react'
-import { NumberTicker } from '@/components/magicui/number-ticker'
-import { numParts, fmtPct } from '@/ui/format'
-import { TONE } from '@/ui/tokens'
+import { numParts } from '@/ui/format'
+import { fadeUp } from '@/ui/primitives'
+import { cn } from '@/lib/utils'
 import type { Metric } from '@/types/contracts'
 
-/** 2-column number tiles with animated counters. Tone colour = meaning (danger coral, success mint, data cyan…). */
+const nf = (d: number) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: d })
+
+/** 2-column static number tiles. Numbers render their final value immediately. Green = result of a solution/model, ink = everything else. */
 export default function MetricTiles({ items }: { items: Metric[] }) {
   if (!items.length) return null
+  const list = items.slice(0, 4)
   return (
-    <div className="grid grid-cols-2 gap-2">
-      {items.slice(0, 4).map((m, i) => {
+    <div className={cn('grid gap-2', list.length === 1 ? 'grid-cols-1' : 'grid-cols-2')}>
+      {list.map((m, i) => {
         const p = numParts(m.value)
-        const color = TONE[m.tone ?? 'data']
-        const up = (m.delta ?? 0) > 0
+        const green = m.tone === 'success' || m.tone === 'ai'
+        const unit = [p.suffix.trim(), m.unit].filter(Boolean).join(' ')
         return (
-          <motion.div
-            key={m.label}
-            initial={{ opacity: 0, y: 8, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ delay: i * 0.06, duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-            className="relative overflow-hidden rounded-[14px] border border-white/8 bg-white/[0.035] px-3 py-2.5"
-          >
-            <span className="absolute inset-x-0 top-0 h-px" style={{ background: `linear-gradient(90deg, transparent, ${color}, transparent)` }} />
-            <div className="line-clamp-2 text-[13px] leading-tight text-ink-300">{m.label}</div>
-            <div className="mt-1 flex items-baseline gap-1 tabular" style={{ color }}>
-              <span className="font-display text-[22px] leading-none">
+          <motion.div key={m.label} variants={fadeUp} initial="hidden" animate="show" custom={i} className="well flex min-w-0 flex-col gap-1.5 px-3.5 py-3">
+            <div className="line-clamp-2 text-caption text-ink-70">{m.label}</div>
+            <div className={cn('mt-auto flex flex-wrap items-baseline gap-x-1', green ? 'text-green' : 'text-ink')}>
+              <span className="tabular text-h1">
                 {m.value < 0 && '−'}
-                <NumberTicker value={Math.abs(p.value)} decimalPlaces={p.decimals} className="text-inherit" />
-                {p.suffix}
+                {nf(p.decimals).format(Math.abs(p.value))}
               </span>
-              {m.unit && <span className="text-[12px] text-ink-300">{m.unit}</span>}
+              {unit && <span className="text-label text-ink-70">{unit}</span>}
             </div>
-            <div className="mt-1 flex items-center gap-1.5 text-[11px]">
-              {m.delta != null && (
-                <span className="text-ink-200">
-                  {up ? '▲' : '▼'} {fmtPct(m.delta)}
-                </span>
-              )}
-              {m.is_estimate && <span className="rounded-full bg-gold-400/15 px-1.5 text-gold-300">оценка</span>}
-            </div>
+            {(m.delta != null && m.delta !== 0) || m.is_estimate ? (
+              <div className="flex flex-wrap items-center gap-1.5 text-caption">
+                {m.delta != null && m.delta !== 0 && (
+                  <span className="tabular font-semibold text-ink">
+                    {m.delta > 0 ? '+' : '−'}
+                    {nf(Math.abs(m.delta) < 0.1 ? 1 : 0).format(Math.abs(m.delta * 100))}%
+                  </span>
+                )}
+                {m.is_estimate && <span className="rounded-full bg-card px-2 text-ink-45">оценка</span>}
+              </div>
+            ) : null}
           </motion.div>
         )
       })}
