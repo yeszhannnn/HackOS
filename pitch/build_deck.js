@@ -16,14 +16,15 @@ const si = require('react-icons/si')
 
 const A = path.join(__dirname, 'assets')
 const OUT = path.join(__dirname, 'Qala_AI_pitch.pptx')
-const TOTAL = 7
+const TOTAL = 8
 
 // ───────────────────────────────── tokens
 const T = {
-  paper: 'F6F8F6', card: 'FFFFFF', ink: '10201A', inkTitle: '0B3B25', ink70: '46564F', ink45: '7A8781',
+  paper: 'F3F5F0', card: 'FFFFFF', ink: '10201A', inkTitle: '0B3B25', ink70: '46564F', ink45: '7A8781',
   green: '16794A', tint: 'EAF3EE', tintLine: 'C9E0D3', line: 'E4E9E5', dark: '0F3A26', darkSub: '1A4A34',
 }
-const F = { display: 'Unbounded ExtraBold', body: 'Golos Text', semi: 'Golos Text SemiBold', num: 'Golos Text ExtraBold' }
+// fonts of the reference deck: Unbounded ExtraBold (titles), Onest (text), Inter Tight ExtraBold (numbers)
+const F = { display: 'Unbounded ExtraBold', body: 'Onest', semi: 'Onest SemiBold', head: 'Onest', num: 'Inter Tight ExtraBold' }
 const THEME = {
   name: 'Qala AI', headFontFace: F.display, bodyFontFace: F.body,
   colors: { dk1: T.ink, lt1: 'FFFFFF', dk2: T.inkTitle, lt2: T.paper, accent1: T.green, accent2: T.tint, accent3: T.ink70, accent4: T.ink45, accent5: T.tintLine, accent6: T.line, hlink: T.green, folHlink: T.ink70 },
@@ -36,7 +37,7 @@ const nb = (s) => s
   .replace(/(^|[\s«(])([А-Яа-яЁёA-Za-z]{1,2}|\d+[,.]?\d*|—|–)\s/g, (m, a, w) => `${a}${w} `)
   .replace(/(^|[\s«(])([А-Яа-яЁёA-Za-z]{1,2}|\d+[,.]?\d*|—|–)\s/g, (m, a, w) => `${a}${w} `)
 
-const shadow = () => ({ type: 'outer', color: '10201A', blur: 36, offset: 20, angle: 90, opacity: 0.09 })
+const shadow = () => ({ type: 'outer', color: '1B3A26', blur: 54, offset: 26, angle: 90, opacity: 0.075 })
 
 async function icon(name, color = T.green, set = lu, size = 256) {
   const C = set[name]
@@ -57,7 +58,7 @@ async function icon(name, color = T.green, set = lu, size = 256) {
   const logo = path.join(A, 'logo.png')
   const footer = [
     { image: { x: px(120), y: px(1002), w: px(30), h: px(30), path: logo } },
-    { text: { text: 'Qala AI', options: { x: px(160), y: px(998), w: px(300), h: px(38), fontFace: F.num, fontSize: pt(24), color: T.inkTitle, margin: 0, valign: 'middle' } } },
+    { text: { text: 'Qala AI', options: { x: px(160), y: px(998), w: px(300), h: px(38), fontFace: F.head, bold: true, fontSize: pt(24), color: T.inkTitle, margin: 0, valign: 'middle' } } },
   ]
   pres.defineSlideMaster({
     title: 'QALA_CONTENT', background: { color: T.paper }, objects: [
@@ -75,7 +76,7 @@ async function icon(name, color = T.green, set = lu, size = 256) {
   })
   const card = (s, x, y, w, h, name, o = {}) => s.addShape(pres.shapes.ROUNDED_RECTANGLE, {
     x: px(x), y: px(y), w: px(w), h: px(h), rectRadius: px(o.r ?? 32), fill: { color: o.fill ?? T.card },
-    line: { color: o.line ?? T.line, width: o.dark ? 0 : 0.75 }, shadow: o.noShadow ? undefined : shadow(), objectName: name,
+    line: { color: o.line ?? 'EDF0EC', width: o.dark ? 0 : 0.5 }, shadow: o.noShadow ? undefined : shadow(), objectName: name,
   })
   const pill = (s, label, x, y, w, name, o = {}) => {
     const h = o.h ?? 50
@@ -107,16 +108,15 @@ async function icon(name, color = T.green, set = lu, size = 256) {
     const s = pres.addSlide({ masterName: 'QALA_HERO' })
     s.addImage({ path: path.join(A, 'dots.png'), x: px(1180), y: px(-120), w: px(860), h: px(860), objectName: 's0-dots', altText: 'Декоративный узор из точек данных' })
     s.addImage({ path: logo, x: px(120), y: px(104), w: px(64), h: px(64), objectName: '!!logo-img', altText: 'Логотип Qala AI' })
-    text(s, 'Qala AI', 204, 100, 400, 72, { fontFace: F.num, fontSize: pt(46), color: T.inkTitle, valign: 'middle', lineSpacingMultiple: 1, objectName: '!!logo-word' })
+    text(s, 'Qala AI', 204, 100, 400, 72, { fontFace: F.head, bold: true, fontSize: pt(46), color: T.inkTitle, valign: 'middle', lineSpacingMultiple: 1, objectName: '!!logo-word' })
     s.addText([
       { text: nb('ИИ-аналитик, который превращает данные о городе '), options: {} },
       { text: nb('в решения на 3D-карте'), options: { color: T.green } },
     ], { x: px(120), y: px(250), w: px(930), h: px(400), margin: 0, isTextBox: true, fontFace: F.display, fontSize: pt(64), color: T.inkTitle, charSpacing: -2, lineSpacingMultiple: 1.04, valign: 'top', objectName: 'a1-title' })
-    text(s, 'Qala AI собирает открытые данные Оскемена из 12 источников, находит закономерности, объясняет причины проблем и строит решения со сметой прямо на цифровом двойнике города.',
-      120, 680, 960, 170, { fontSize: pt(30), lineSpacingMultiple: 1.4, objectName: 'a2-body' })
-    pill(s, 'qala-ai-olive.vercel.app', 120, 900, 360, 'a3-chip1', { fill: T.inkTitle, line: T.inkTitle, color: 'FFFFFF', h: 54, size: 22 })
-    pill(s, 'Decision Intelligence', 500, 900, 300, 'a3-chip2', { h: 54, size: 22 })
-    pill(s, 'Оскемен, Казахстан', 820, 900, 290, 'a3-chip3', { h: 54, size: 22 })
+    text(s, 'Qala AI собирает открытые данные из 12 источников, находит закономерности, объясняет причины проблем и строит решения со сметой прямо на цифровом двойнике города.',
+      120, 668, 960, 170, { fontSize: pt(30), lineSpacingMultiple: 1.4, objectName: 'a2-body' })
+    pill(s, 'qala-ai-olive.vercel.app', 120, 912, 400, 'a3-chip1', { fill: T.inkTitle, line: T.inkTitle, color: 'FFFFFF', h: 56, size: 22 })
+    pill(s, 'Decision Intelligence', 552, 912, 330, 'a3-chip2', { h: 56, size: 22 })
     laptop(s, 'city', 1080, 190, 760, 'r4-lap-city')
     laptop(s, 'smeta', 1190, 452, 700, '!!lap-smeta', -2)
     s.addNotes('Qala AI — система Decision Intelligence для городов. Она сама собирает открытые данные, находит в них закономерности и причины проблем, а решения показывает прямо на 3D-двойнике Оскемена — со сметой, эффектом и рисками. Сайт работает: qala-ai-olive.vercel.app.')
@@ -153,34 +153,35 @@ async function icon(name, color = T.green, set = lu, size = 256) {
     s.addNotes('В городе уже есть данные: Казгидромет, Open-Meteo, статистика, новости, расходы рек. Но они лежат в разных форматах и никто их не сводит. В итоге акимат видит последствия — 40 дней НМУ за полгода, воздух в 1,7 раза грязнее при инверсии, — но не причины, и решения принимаются без расчёта эффекта.')
   }
 
-  // ═════════════════════════════ 03 РЕШЕНИЕ
-  {
+  // ═════════════════════════════ 03–04 РЕШЕНИЕ (two large mock-ups per slide)
+  const solutionSlide = async (n, titleRuns, steps, notes) => {
     const s = pres.addSlide({ masterName: 'QALA_CONTENT' })
-    kicker(s, 3, 'Решение')
-    title(s, ['От проблемы ', { text: 'к решению' }, ' за четыре шага'])
-    const cols = [120, 548, 976, 1404]
-    const steps = [
-      ['city', 'Город', '8 проблем найдены алгоритмом и отсортированы по серьёзности', '!!lap-city'],
-      ['problem', 'Причины', 'Цифры, график и DI-квитанция: откуда каждое число', 'a2-lap-problem'],
-      ['solutions', 'Решения', 'Три варианта с оценкой по пяти критериям и рекомендацией', 'a3-lap-solutions'],
-      ['smeta', 'Смета на карте', 'Стоимость, эффект и окупаемость строятся прямо в 3D', '!!lap-smeta'],
-    ]
-    for (let i = 0; i < 4; i++) {
-      const [img, head, desc, name] = steps[i], x = cols[i], k = `a${i + 4}-step${i}`
-      laptop(s, img, x - 10, 300, 416, name)
-      s.addShape(pres.shapes.OVAL, { x: px(x), y: px(616), w: px(48), h: px(48), fill: { color: T.green }, line: { color: T.green, width: 0 }, objectName: k + '-c' })
-      text(s, String(i + 1), x, 616, 48, 48, { fontFace: F.num, fontSize: pt(24), color: 'FFFFFF', align: 'center', valign: 'middle', lineSpacingMultiple: 1, objectName: k + '-n' })
-      text(s, head, x + 64, 614, 330, 52, { fontFace: F.num, fontSize: pt(32), color: T.inkTitle, valign: 'middle', lineSpacingMultiple: 1, charSpacing: -0.6, objectName: k + '-h' })
-      text(s, desc, x + 64, 678, 330, 120, { fontSize: pt(24), lineSpacingMultiple: 1.38, objectName: k + '-d' })
+    kicker(s, n, 'Решение')
+    title(s, titleRuns)
+    for (let i = 0; i < 2; i++) {
+      const [img, num, head, desc, name] = steps[i], x = i ? 980 : 120, k = `a${i * 2 + 3}-step${i}`
+      laptop(s, img, x, 270, 820, name)
+      s.addShape(pres.shapes.OVAL, { x: px(x), y: px(830), w: px(52), h: px(52), fill: { color: T.green }, line: { color: T.green, width: 0 }, objectName: k + '-c' })
+      text(s, String(num), x, 830, 52, 52, { fontFace: F.num, fontSize: pt(26), color: 'FFFFFF', align: 'center', valign: 'middle', lineSpacingMultiple: 1, objectName: k + '-n' })
+      text(s, head, x + 72, 824, 740, 46, { fontFace: F.head, bold: true, fontSize: pt(34), color: T.inkTitle, valign: 'middle', lineSpacingMultiple: 1, objectName: k + '-h' })
+      text(s, desc, x + 72, 874, 740, 44, { fontSize: pt(26), lineSpacingMultiple: 1.3, objectName: k + '-d' })
     }
-    page(s, 3)
-    s.addNotes('Путь пользователя: открыл город — видишь 8 проблем, найденных алгоритмом. Кликнул проблему — видишь цифры, график и откуда каждое число. Дальше три решения с оценкой по пяти критериям, и рекомендованное строится прямо на карте со сметой и окупаемостью.')
+    page(s, n)
+    s.addNotes(notes)
   }
+  await solutionSlide(3, ['От проблемы ', { text: 'к решению' }, ' за четыре шага'], [
+    ['city', 1, 'Город', '8 проблем найдены алгоритмом и отсортированы по серьёзности', '!!lap-city'],
+    ['problem', 2, 'Причины', 'Цифры, график и DI-квитанция: откуда каждое число', 'a4-lap-problem'],
+  ], 'Открываешь город — видишь 8 проблем, которые нашёл алгоритм, отсортированные по серьёзности. Кликаешь проблему — видишь цифры, график и DI-квитанцию: из какого источника каждое число.')
+  await solutionSlide(4, ['Решение ', { text: 'строится на карте' }], [
+    ['solutions', 3, 'Решения', 'Три варианта с оценкой по пяти критериям и рекомендацией', 'a2-lap-solutions'],
+    ['smeta', 4, 'Смета на карте', 'Стоимость, эффект и окупаемость прямо в 3D', '!!lap-smeta'],
+  ], 'Дальше три варианта решения с оценкой по пяти критериям. Рекомендованное строится прямо на 3D-карте: теплосети, эффект −33% PM2.5, смета 209,7 млрд ₸ и окупаемость.')
 
   // ═════════════════════════════ 04 ИИ-АНАЛИТИК
   {
     const s = pres.addSlide({ masterName: 'QALA_CONTENT' })
-    kicker(s, 4, 'ИИ-аналитик')
+    kicker(s, 5, 'ИИ-аналитик')
     title(s, ['ИИ отвечает ', { text: 'картой' }, ', а не текстом'])
     const rows = [
       ['LuMessageSquareText', 'Любой сценарий', '«+500 тыс. жителей», «ливень», «100 больниц»'],
@@ -191,20 +192,19 @@ async function icon(name, color = T.green, set = lu, size = 256) {
     for (let i = 0; i < rows.length; i++) {
       const [ic, head, desc] = rows[i], y = 292 + i * 150, k = `a${i + 1}-row${i}`
       await tile(s, ic, 120, y, 64, k)
-      text(s, head, 216, y - 4, 760, 46, { fontFace: F.num, fontSize: pt(32), color: T.inkTitle, valign: 'middle', lineSpacingMultiple: 1, charSpacing: -0.6, objectName: k + '-h' })
+      text(s, head, 216, y - 4, 760, 46, { fontFace: F.head, bold: true, fontSize: pt(32), color: T.inkTitle, valign: 'middle', lineSpacingMultiple: 1, charSpacing: -0.6, objectName: k + '-h' })
       text(s, desc, 216, y + 48, 780, 80, { fontSize: pt(25), lineSpacingMultiple: 1.35, objectName: k + '-d' })
     }
-    text(s, 'Реальный ответ GPT-6 Luna (reasoning выключен) на запрос «Что будет, если население вырастет на 500 тысяч?»', 120, 880, 820, 70, { fontSize: pt(19), color: T.ink45, lineSpacingMultiple: 1.35, objectName: 'a5-foot' })
-    s.addImage({ data: await icon('LuSparkles', T.green), x: px(1060), y: px(250), w: px(64), h: px(64), objectName: 's6-spark', altText: 'Иконка ИИ' })
+    text(s, 'Реальный ответ ИИ-агента на запрос «Что будет, если население вырастет на 500 тысяч?»', 120, 880, 820, 70, { fontSize: pt(19), color: T.ink45, lineSpacingMultiple: 1.35, objectName: 'a5-foot' })
     laptop(s, 'agent', 1010, 300, 820, 'r6-lap-agent', 0)
-    page(s, 4)
+    page(s, 5)
     s.addNotes('Слева — ИИ-аналитик на GPT-6 Luna. Можно спросить что угодно: что будет, если население вырастет на 500 тысяч? Он не пишет эссе, а вызывает наши модели, перестраивает 3D-карту и показывает графики. Главное: числа считают модели, а сервер проверяет, что каждое число в ответе пришло из данных.')
   }
 
   // ═════════════════════════════ 05 DI-СЛОЙ
   {
     const s = pres.addSlide({ masterName: 'QALA_CONTENT' })
-    kicker(s, 5, 'Технология · DI-слой')
+    kicker(s, 6, 'Технология · DI-слой')
     title(s, ['Каждое число — ', { text: 'из данных' }, ', а не из нейросети'])
     const cols = [120, 548, 976, 1404]
     const pipe = [
@@ -218,7 +218,7 @@ async function icon(name, color = T.green, set = lu, size = 256) {
       card(s, x, 280, 396, 250, k + '-card')
       await tile(s, ic, x + 32, 312, 60, k)
       text(s, `0${i + 1}`, x + 260, 314, 104, 56, { fontFace: F.num, fontSize: pt(40), color: T.tintLine, align: 'right', valign: 'middle', lineSpacingMultiple: 1, objectName: k + '-num' })
-      text(s, head, x + 32, 394, 340, 44, { fontFace: F.num, fontSize: pt(30), color: T.inkTitle, valign: 'middle', lineSpacingMultiple: 1, objectName: k + '-h' })
+      text(s, head, x + 32, 394, 340, 44, { fontFace: F.head, bold: true, fontSize: pt(30), color: T.inkTitle, valign: 'middle', lineSpacingMultiple: 1, objectName: k + '-h' })
       text(s, desc, x + 32, 446, 340, 74, { fontSize: pt(22), lineSpacingMultiple: 1.35, objectName: k + '-d' })
       if (i < 3) s.addImage({ data: await icon('LuArrowRight', T.green), x: px(x + 400), y: px(392), w: px(24), h: px(24), objectName: k + '-arrow', altText: 'стрелка' })
     }
@@ -237,22 +237,24 @@ async function icon(name, color = T.green, set = lu, size = 256) {
     text(s, 'СТЕК', 120, 722, 300, 30, { fontFace: F.semi, fontSize: pt(20), color: T.green, charSpacing: 3, valign: 'middle', lineSpacingMultiple: 1, objectName: 'a7-stack-k' })
     card(s, 120, 760, 1680, 204, 'a7-stack-card')
     const stack = [
-      ['SiPostgresql', 'PostgreSQL + PostGIS', si, '336791'], ['SiFastapi', 'FastAPI · Python', si, '009688'], ['SiPandas', 'pandas · SciPy · statsmodels', si, '150458'], ['LuSparkles', 'GPT-6 Luna', lu, T.green],
-      ['SiCesium', 'CesiumJS · 3D-двойник', si, '6CADDF'], ['SiReact', 'React + TypeScript', si, '149ECA'], ['SiVercel', 'Vercel + Neon', si, '000000'], ['LuDatabase', 'Open-Meteo · GloFAS · stat.gov.kz', lu, T.green],
+      ['postgresql', 'PostgreSQL + PostGIS'], ['fastapi', 'FastAPI'], ['python', 'Python · pandas · SciPy'], ['openai', 'GPT-6 Luna'],
+      ['cesium', 'CesiumJS · 3D-двойник'], ['react', 'React + TypeScript'], ['vercel', 'Vercel + Neon'], ['openmeteo', 'Open-Meteo · GloFAS'],
     ]
     for (let i = 0; i < stack.length; i++) {
-      const [ic, lab, set, col] = stack[i], x = 160 + (i % 4) * 410, y = 784 + Math.floor(i / 4) * 88, k = `a8-st${i}`
-      await tile(s, ic, x, y, 56, k, { fill: 'FFFFFF', line: T.line, color: col, set })
+      const [logoName, lab] = stack[i], x = 160 + (i % 4) * 410, y = 784 + Math.floor(i / 4) * 88, k = `a8-st${i}`
+      s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: px(x), y: px(y), w: px(56), h: px(56), rectRadius: px(16), fill: { color: 'FFFFFF' }, line: { color: 'E6EAE6', width: 0.5 }, objectName: k + '-tile' })
+      const full = logoName === 'openmeteo', pad = full ? 0 : 11
+      s.addImage({ path: path.join(A, 'logos', `${logoName}.png`), x: px(x + pad), y: px(y + pad), w: px(56 - 2 * pad), h: px(56 - 2 * pad), objectName: k + '-logo', altText: `Логотип ${lab}` })
       text(s, lab, x + 72, y, 320, 56, { fontFace: F.semi, fontSize: pt(21), color: T.inkTitle, valign: 'middle', lineSpacingMultiple: 1.15, objectName: k + '-t' })
     }
-    page(s, 5)
+    page(s, 6)
     s.addNotes('Это наш DI-слой. Конвейер собирает 12 источников, чистит их, складывает в PostgreSQL с PostGIS, а модели — гауссов шлейф, инверсии, прогноз НМУ, паводок по рельефу — считают закономерности и эффект решений. Нейросеть только оркестрирует инструменты: числа из её памяти мы не принимаем.')
   }
 
   // ═════════════════════════════ 06 АНАЛИТИКА
   {
     const s = pres.addSlide({ masterName: 'QALA_CONTENT' })
-    kicker(s, 6, 'Аналитика')
+    kicker(s, 7, 'Аналитика')
     title(s, ['Данные опровергли ', { text: 'очевидное решение' }])
     const cols = [120, 548, 976, 1404]
     const m = [
@@ -269,7 +271,7 @@ async function icon(name, color = T.green, set = lu, size = 256) {
     }
     // chart card
     card(s, 120, 560, 820, 400, 'a5-chart-card')
-    text(s, 'Вклад в PM2.5 у земли зимой, %', 160, 588, 740, 44, { fontFace: F.num, fontSize: pt(28), color: T.inkTitle, valign: 'middle', lineSpacingMultiple: 1, objectName: 'a5-chart-h' })
+    text(s, 'Вклад в PM2.5 у земли зимой, %', 160, 588, 740, 44, { fontFace: F.head, bold: true, fontSize: pt(28), color: T.inkTitle, valign: 'middle', lineSpacingMultiple: 1, objectName: 'a5-chart-h' })
     s.addChart(pres.charts.BAR, [{ name: 'Вклад, %', labels: ['Печи частного сектора', 'ТЭЦ', 'Заводы'], values: [93, 4, 3] }], {
       x: px(150), y: px(640), w: px(760), h: px(280), barDir: 'bar', chartColors: [T.green, T.ink45, T.ink45], invertedColors: [T.green], barGapWidthPct: 55,
       catAxisOrientation: 'maxMin', catAxisLabelFontFace: F.body, catAxisLabelFontSize: 15, catAxisLabelColor: T.inkTitle, catAxisLineShow: false,
@@ -279,7 +281,7 @@ async function icon(name, color = T.green, set = lu, size = 256) {
     })
     // comparison card
     card(s, 980, 560, 820, 400, 'a6-cmp-card')
-    text(s, 'Где деньги работают', 1020, 588, 740, 44, { fontFace: F.num, fontSize: pt(28), color: T.inkTitle, valign: 'middle', lineSpacingMultiple: 1, objectName: 'a6-cmp-h' })
+    text(s, 'Где деньги работают', 1020, 588, 740, 44, { fontFace: F.head, bold: true, fontSize: pt(28), color: T.inkTitle, valign: 'middle', lineSpacingMultiple: 1, objectName: 'a6-cmp-h' })
     const cmp = [
       ['Перевод ТЭЦ на газ', '388 млрд ₸', '−3 %', false],
       ['Чистое тепло для 10 000 домов', '209,7 млрд ₸', '−33 %', true],
@@ -293,14 +295,14 @@ async function icon(name, color = T.green, set = lu, size = 256) {
       text(s, 'PM2.5 у земли', 1500, y + 58, 236, 30, { fontSize: pt(17), color: T.ink45, align: 'right', valign: 'middle', lineSpacingMultiple: 1, objectName: k + '-el' })
     }
     text(s, 'Высокие трубы ТЭЦ выбрасывают дым выше «крышки» инверсии, низкие печи — прямо под неё.', 1020, 882, 760, 60, { fontSize: pt(19), color: T.ink45, lineSpacingMultiple: 1.35, objectName: 'a8-cmp-foot' })
-    page(s, 6)
+    page(s, 7)
     s.addNotes('Главная находка. Интуиция говорит: перевести ТЭЦ на газ — это 388 миллиардов. Но модель шлейфа показывает, что 93% приземного смога зимой дают печи частного сектора, а высокие трубы ТЭЦ выбрасывают дым выше инверсии. Поэтому перевод ТЭЦ даёт всего −3%, а чистое тепло для 10 000 домов за 210 миллиардов — −33%. Прогноз НМУ проверен на отложенном годе: AUC 0,93, 88% эпизодов предупреждены.')
   }
 
   // ═════════════════════════════ 07 БИЗНЕС-МОДЕЛЬ
   {
     const s = pres.addSlide({ masterName: 'QALA_CONTENT' })
-    kicker(s, 7, 'Бизнес-модель')
+    kicker(s, 8, 'Бизнес-модель')
     title(s, ['Платит город, ', { text: 'решения получают все' }])
     stat(s, '90', 'городов в Казахстане — рынок тиражирования', 120, 268, 520, 'a1-b1', { size: 84 })
     stat(s, '20', 'регионов: 17 областей и 3 города республиканского значения', 708, 268, 560, 'a1-b2', { size: 84 })
@@ -330,8 +332,7 @@ async function icon(name, color = T.green, set = lu, size = 256) {
       text(s, h, 1108, y + 10, 630, 36, { fontFace: F.semi, fontSize: pt(24), color: 'FFFFFF', valign: 'middle', lineSpacingMultiple: 1, objectName: k + '-h' })
       text(s, d, 1108, y + 46, 630, 30, { fontSize: pt(20), color: 'C7DCCF', valign: 'middle', lineSpacingMultiple: 1, objectName: k + '-d' })
     }
-    text(s, 'Тарифы определим по итогам пилота; выручки пока нет. Источник: Бюро национальной статистики РК, 2025.', 120, 952, 1400, 34, { fontSize: pt(17), color: T.ink45, valign: 'middle', lineSpacingMultiple: 1, objectName: 'a8-foot' })
-    page(s, 7)
+    page(s, 8)
     s.addNotes('Как зарабатываем. Платит город: годовая подписка акимата на цифрового двойника, раннее оповещение НМУ, сценарии и отчёты. Путь: бесплатный пилот в Оскемене на открытых данных, затем лицензия с подключением постов Казгидромета, плюс расчёты на заказ для инвестпроектов. Данные открытые — себестоимость данных ноль, а конвейер одинаковый для всех 90 городов Казахстана.')
   }
 
